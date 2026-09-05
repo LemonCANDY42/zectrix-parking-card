@@ -1,0 +1,15 @@
+{
+  "name": "zectrix-parking-card",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Public templates for a ZECTRIX NOTE4 windshield parking-contact card",
+  "type": "module",
+  "scripts": {
+    "render:local": "node scripts/render-local.mjs",
+    "render:example": "node scripts/render-local.mjs --config config/parking-card.example.json --out .tmp/example",
+    "verify": "node scripts/verify-public.mjs"
+  },
+  "dependencies": {
+    "qrcode": "1.5.4"
+  }
+}

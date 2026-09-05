@@ -1,0 +1,41 @@
+# Local contact details and generated personal artifacts
+local/
+.tmp/
+
+# macOS and editors
+.DS_Store
+.idea/
+.vscode/
+*.swp
+*.swo
+*~
+
+# Secrets and local configuration
+.env
+.env.*
+!.env.example
+secrets/
+private/
+
+# ESP-IDF / PlatformIO state
+build/
+sdkconfig
+sdkconfig.old
+managed_components/
+.pio/
+
+# Local runtimes and reports
+node_modules/
+.venv/
+__pycache__/
+*.py[cod]
+coverage/
+*.log
+
+# Device-specific recovery artifacts
+backups/
+flash-backups/
+*.flash.bin
+*.nvs.bin
+*.elf
+*.map
