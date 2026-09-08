@@ -28,7 +28,9 @@ The SVG and PNG use the NOTE4's 400 × 300 black-and-white canvas. The primary n
 ```text
 config/     Safe example configuration
 docs/       Privacy, device, and flashing boundaries
-firmware/   Reserved ESP-IDF application directory
+firmware/   Standalone ESP-IDF manager and official board/display components
+web/        Shared TypeScript editor
+ios/        Swift/CoreBluetooth offline iPhone app
 scripts/    Local renderer and public-template checks
 templates/  Placeholder HTML and SVG source files
 examples/   Generated placeholder outputs only
@@ -40,7 +42,7 @@ Do not commit files from `local/`, API keys, Wi-Fi credentials, Flash backups, N
 
 ## Firmware boundary
 
-The page and card templates do not flash the device. The future independent firmware must begin with a full 16 MiB Flash backup and target the monochrome NOTE4 only. See [the development plan](docs/development-plan.md).
+The standalone manager is under development and is not yet hardware-accepted. It provides a device-hosted Web editor and an iPhone BLE client. USB installation requires a verified full 16 MiB original backup and targets the monochrome NOTE4 only. See [build and lifecycle documentation](docs/development-plan.md), [the protocol](docs/protocol.md), [buttons](docs/buttons.md), and [acceptance evidence](docs/acceptance.md).
 
 ## License
 

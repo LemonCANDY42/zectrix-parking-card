@@ -1,0 +1,6 @@
+{
+  "local": "~/.local/share/note4-backups",
+  "icloud": "~/Library/Mobile Documents/com~apple~CloudDocs/NOTE4-backups",
+  "nas": "/Volumes/backups/NOTE4",
+  "nasMountPattern": "^//USER@NAS-HOST/backups on /Volumes/backups \\(smbfs"
+}

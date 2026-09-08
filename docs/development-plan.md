@@ -1,28 +1,77 @@
-# Development plan
+# NOTE4 standalone manager
 
-## Device target
+## Scope and authority
 
-This project targets the monochrome ZECTRIX NOTE4: ESP32-S3, 4.2-inch, 400 × 300 e-paper. It does not target NOTE4C.
+Target: monochrome ZECTRIX NOTE4, ESP32-S3, 16 MiB Flash, octal 8 MiB PSRAM, 400 × 300 e-paper. NOTE4C is excluded.
 
-## Delivery sequence
+The device owns one revisioned document containing cards, packed display frames and settings. A TypeScript editor is served by the device over local HTTP and bundled in the iPhone app. The app uses CoreBluetooth and Keychain; Safari Web Bluetooth, cloud services, accounts, Codex quotas and OTA are excluded.
 
-1. Generate a private card from ignored local configuration and push the image through the existing official firmware.
-2. Build the independent parking-card firmware from the official ESP-IDF reference project.
-3. Connect one device, identify its serial port, and create a complete 16 MiB Flash backup outside this repository.
-4. Flash the independent firmware and verify boot, full refresh, QR readability, buttons, battery power latch, USB behavior, and recovery.
+The display, persistence, physical input and power transitions are serialized in the firmware main task. HTTP and BLE enqueue the same versioned RPC. Transfer admission is closed before radio shutdown. An active transfer, queued RPC or display operation prevents sleep. Background status polling does not renew the five-minute management window; actual editor interactions do.
 
-## Firmware requirements
+## Reference baseline
 
-- Assert the GPIO17 battery power latch before peripheral setup.
-- Render a 400 × 300, 1bpp card on boot.
-- Keep the primary number readable without scanning.
-- Store both numbers and the parking message in the QR payload when no public URL exists.
-- Use the public URL as the QR payload after publication approval.
-- Establish a full 1bpp base image before a partial refresh.
-- Release the power latch only through an intentional shutdown path.
+- Official hardware/display reference: `itopinion/zectrix-note4-epd-demo`, `ca285c98ed0641f86780edb1f5ec77b0335fe649` (see `docs/reference-versions.md` for the verified full revision).
+- Slate: `qiujun8023/slate`, `cf5b4ffb0b3db09cb44c058b425b77c4fa58d21e`; behavior reference only. No Slate server, database, account subsystem or source is embedded.
+- ESP-IDF: v5.5.1, `fcae32885b0296b32044cb99ecbdc50d98dddb83`.
 
-## Flashing boundary
+Local component copies preserve the official latch, board peripheral initialization, display initialization, busy waits and power-down APIs. The application disables the board's background button dispatcher and uses one gesture owner. A full black-and-white base is established after screen power loss and gray mode. Partial updates use byte-aligned changed rectangles and periodically fall back to full refresh.
 
-Flashing replaces the installed firmware. Confirm the device model, serial port, Flash size, PSRAM mode, partition layout, target image, and a complete backup before writing to the device.
+## Build
 
-The official reference project needs ESP-IDF 5.4 or later. Toolchain setup and build artifacts stay in ignored local paths.
+```sh
+npm ci
+npm test
+npm run web:build
+scripts/test-native.sh
+# Activate an ESP-IDF v5.5.1 environment configured for ESP32-S3 first.
+idf.py -C firmware -B "$PWD/local/build" build
+xcodegen generate --spec ios/project.yml
+```
+
+`npm run web:build` generates both `firmware/main/web.html.gz` and `ios/NOTE4/Resources/editor.html` from the same editor. These generated artifacts must be rebuilt after web changes. Xcode build products belong outside cloud-synchronized Documents folders: file-provider Finder metadata can make code signing fail. Use `~/Library/Developer/Xcode/DerivedData/NOTE4Manager`.
+
+`scripts/test-native.sh` requires a local ESP-IDF checkout for cJSON and Homebrew OpenSSL for the host-only base64 shim. It executes production scheduler/gesture/transfer code and production Store code with temporary filesystem and platform shims. It does not emulate flash electrical failure.
+
+## USB installation and recovery
+
+Run scripts with an isolated Python environment containing esptool 5.1.0. Before first installation:
+
+```sh
+python scripts/device_backup.py backup --port PORT
+python scripts/device_install.py --port PORT --backup PRIVATE_BACKUP_DIRECTORY --initialize-manager
+```
+
+The backup reads all 16 MiB twice, compares SHA-256 and checks all three copies. The install verifies device identity, disabled secure boot and flash encryption, matching original backup copies and 16 MiB Flash. `--initialize-manager` explicitly replaces NVS on first installation. Later updates omit it to retain custom access and network configuration. Neither script alters eFuses.
+
+First boot does not silently format an unreadable filesystem. In the device menu choose **Reset manager data**, then hold OK for two seconds. This initializes custom storage; it does not restore the original firmware. Existing custom data recovery tries the current committed snapshot, then the previous valid snapshot. An incomplete staged snapshot is never authoritative.
+
+Original firmware recovery:
+
+```sh
+python scripts/device_backup.py restore --port PORT --backup PRIVATE_BACKUP_DIRECTORY --confirm-same-device
+```
+
+The recovery script checks the same device and backup hash, writes the entire original image and verifies flash contents. Boot, mini-program connection and image push remain separate physical acceptance steps. Read [acceptance.md](acceptance.md) before calling a build a completed first release.
+
+## Lifecycle and scheduling
+
+- Static parking: no automatic radio start; 30 seconds idle to deep sleep; unchanged visible pixels do not refresh.
+- Management: BLE and optional Wi-Fi/AP are explicit menu actions; five minutes idle to exit/sleep. External power does not imply continuous management; an explicit setting enables it.
+- Schedules: interval >= 60 seconds, up to 24 local daily times, five event flags, optional quiet window. Due triggers coalesce. Clock changes recompute the next deadline without replaying every missed interval.
+- The device overlays one optional ASCII clock rectangle locally. Editable Chinese text is rasterized by the editor and transmitted with the frame. Date/time are minute-granular; parking/update regions show the recorded timestamp. Unset clock displays `--:--`.
+- Deep sleep powers down display, audio, NFC and radios while holding the battery latch. DOWN and OK wake; UP is not promised. A held wake key is consumed until released.
+- Shutdown intentionally releases the battery latch. USB can still power the device, so the firmware also enters deep sleep with wake sources disabled. Starting again requires the hardware power/reset path.
+
+## Remaining release gates
+
+Hardware capability detection, compilation, host tests and UI previews are distinct evidence. The iPhone must pass BLE tests on the physical phone, the screen must be inspected and scanned, and original firmware recovery must pass the mini-program workflow. A USB-C meter cannot establish battery-side microamp sleep current. A 24-hour observation and battery-side measurement remain required before release acceptance.
+
+## Shared display refresh policy
+
+Every black/white surface (cards, menu, access/PIN prompts and hardware information) uses the same successful-frame cache and byte-aligned dirty rectangle. Identical frames are skipped. A valid powered black/white base permits partial refresh; startup, loss of display power, gray-to-black/white transitions, errors, explicit ghost clearing and the conservative eight-partial cleanup interval require full refresh. The eight-partial interval is an application policy, not a driver-imposed numerical limit. The pinned driver's gray routine performs its own white preparation and invalidates its black/white shadow.
+
+Menu and management clicks dispatch on debounced release without the 350 ms double-click window. Normal card controls retain configurable double clicks; wake-press suppression and reserved OK long press remain active. Serial display logs contain refresh type, changed dimensions, elapsed time and result, without card content. Real panel latency/ghosting acceptance remains required.
+
+Management access details own the screen until an explicit client save/refresh. Background charge, clock and schedule events do not replace the access-code screen. Their pending reasons are consumed so suppressed UI work cannot prevent the management idle timeout. Device state is still refreshed when returning to its card.
+
+For iPhone signing, choose the development team's identifier from the provisioning profile or Xcode account, not the identifier printed in parentheses on an Apple Development certificate. Existing Xcode-managed profiles require automatic signing. Pass the machine's team as a local build override; do not hard-code it in the public project.

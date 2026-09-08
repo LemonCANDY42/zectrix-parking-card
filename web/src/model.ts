@@ -1,0 +1,298 @@
+export type ItemType =
+  | "text"
+  | "phone"
+  | "qr"
+  | "image"
+  | "line"
+  | "rect"
+  | "clock";
+export interface Item {
+  id: string;
+  type: ItemType;
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  text?: string;
+  src?: string;
+  fontSize?: number;
+  bold?: boolean;
+  fill?: boolean;
+  format?: "time" | "date" | "datetime" | "parked" | "updated";
+}
+export interface Card {
+  id: string;
+  name: string;
+  mode: "bw" | "gray";
+  items: Item[];
+  frame: string;
+  threshold: number;
+  dither: boolean;
+}
+export type Action =
+  | "none"
+  | "previous"
+  | "next"
+  | "refresh"
+  | "clear"
+  | "manage"
+  | "sleep";
+export interface Settings {
+  intervalSeconds: number;
+  dailyMinutes: number[];
+  triggerMask: number;
+  quietEnabled: boolean;
+  quietStart: number;
+  quietEnd: number;
+  timezoneMinutes: number;
+  poweredManagement: boolean;
+  volume: number;
+  muted: boolean;
+  buttons: Record<string, Action>;
+}
+export interface DeviceState {
+  schema: 1;
+  revision: number;
+  activeId: string;
+  cards: Card[];
+  settings: Settings;
+}
+export interface DeviceStatus {
+  state: string;
+  revision: number;
+  displayedRevision: number;
+  cardVisible: boolean;
+  batteryMv: number;
+  batteryPercent: number;
+  batteryValid: boolean;
+  charging: boolean;
+  externalPower: boolean;
+  storageHealthy: boolean;
+  epoch: number;
+  nextWake: number;
+  error: string;
+  address: string;
+  rtcDetected: boolean;
+  nfcDetected: boolean;
+  hardwareAcceptance: string;
+}
+export const uuid = () => {
+  // crypto.randomUUID is unavailable on device-hosted HTTP origins.
+  const b = crypto.getRandomValues(new Uint8Array(16));
+  return Array.from(b, (v) => v.toString(16).padStart(2, "0")).join("");
+};
+export function emptyState(): DeviceState {
+  return {
+    schema: 1,
+    revision: 0,
+    activeId: "",
+    cards: [],
+    settings: {
+      intervalSeconds: 0,
+      dailyMinutes: [],
+      triggerMask: 7,
+      quietEnabled: false,
+      quietStart: 1320,
+      quietEnd: 420,
+      timezoneMinutes: 480,
+      poweredManagement: false,
+      volume: 40,
+      muted: true,
+      buttons: {
+        "up.click": "previous",
+        "up.double": "none",
+        "up.long": "manage",
+        "down.click": "next",
+        "down.double": "none",
+        "down.long": "sleep",
+        "ok.click": "refresh",
+        "ok.double": "clear",
+      },
+    },
+  };
+}
+export function parkingCard(): Card {
+  const item = (
+    type: ItemType,
+    x: number,
+    y: number,
+    w: number,
+    h: number,
+    extra: Partial<Item> = {},
+  ): Item => ({ id: uuid(), type, x, y, w, h, ...extra });
+  return {
+    id: uuid(),
+    name: "临时停车",
+    mode: "bw",
+    frame: "",
+    threshold: 160,
+    dither: false,
+    items: [
+      item("text", 20, 22, 178, 38, {
+        text: "临时停车",
+        fontSize: 28,
+        bold: true,
+      }),
+      item("text", 20, 78, 170, 24, { text: "需要挪车请联系", fontSize: 16 }),
+      item("phone", 20, 114, 174, 82, {
+        text: "138\n0000 0000",
+        fontSize: 30,
+        bold: true,
+      }),
+      item("line", 204, 20, 1, 260),
+      item("qr", 212, 55, 180, 180, {
+        text: "临时停车\n请联系：13800000000\n备用：13900000000",
+      }),
+      item("text", 20, 214, 173, 54, {
+        text: "抱歉占用您的时间\n谢谢理解",
+        fontSize: 14,
+      }),
+      item("text", 219, 246, 173, 22, {
+        text: "扫码查看备用号码",
+        fontSize: 14,
+      }),
+    ],
+  };
+}
+export function validate(state: DeviceState) {
+  if (
+    !state ||
+    state.schema !== 1 ||
+    !Array.isArray(state.cards) ||
+    state.cards.length > 8
+  )
+    throw Error("最多保存 8 张卡片");
+  const ids = new Set<string>();
+  for (const c of state.cards) {
+    if (!/^[\w-]{1,64}$/.test(c.id) || ids.has(c.id))
+      throw Error("卡片标识重复或无效");
+    ids.add(c.id);
+    if (
+      !c.name?.trim() ||
+      c.name.length > 40 ||
+      !["bw", "gray"].includes(c.mode)
+    )
+      throw Error("请检查卡片名称与显示模式");
+    if (!Array.isArray(c.items) || c.items.length > 32)
+      throw Error("每张卡片最多 32 个组件");
+    if (
+      !Number.isInteger(c.threshold) ||
+      c.threshold < 1 ||
+      c.threshold > 254 ||
+      typeof c.dither !== "boolean"
+    )
+      throw Error("图像阈值或抖动设置不正确");
+    let clocks = 0;
+    const itemIds = new Set<string>();
+    for (const i of c.items) {
+      if (!/^[\w-]{1,64}$/.test(i.id) || itemIds.has(i.id))
+        throw Error("组件标识无效");
+      itemIds.add(i.id);
+      if (
+        !["text", "phone", "qr", "image", "line", "rect", "clock"].includes(
+          i.type,
+        )
+      )
+        throw Error("不支持的组件");
+      if (
+        ![i.x, i.y, i.w, i.h].every(Number.isInteger) ||
+        i.x < 0 ||
+        i.y < 0 ||
+        i.w < 1 ||
+        i.h < 1 ||
+        i.x + i.w > 400 ||
+        i.y + i.h > 300
+      )
+        throw Error("组件必须位于 400 × 300 画布内");
+      if (
+        i.fontSize !== undefined &&
+        (!Number.isInteger(i.fontSize) || i.fontSize < 8 || i.fontSize > 100)
+      )
+        throw Error("字号必须为 8–100 的整数");
+      if (i.text !== undefined && typeof i.text !== "string")
+        throw Error("组件内容必须是文字");
+      for (const key of ["bold", "fill"] as const)
+        if (i[key] !== undefined && typeof i[key] !== "boolean")
+          throw Error("组件样式不正确");
+      if (
+        i.type === "clock" &&
+        !["time", "date", "datetime", "parked", "updated"].includes(
+          i.format ?? "",
+        )
+      )
+        throw Error("时钟格式不正确");
+      if ((i.text?.length ?? 0) > 650) throw Error("组件文字过长");
+      if (
+        i.type === "image" &&
+        (!/^data:image\/(png|jpeg);base64,/.test(i.src ?? "") ||
+          (i.src?.length ?? 0) > 180000)
+      )
+        throw Error("请使用较小的 PNG 或 JPEG 图片");
+      if (i.type === "clock" && (++clocks > 1 || c.mode !== "bw"))
+        throw Error("时钟仅支持黑白卡片，每张一个");
+    }
+  }
+  if (state.cards.length && !ids.has(state.activeId))
+    throw Error("请选择上屏卡片");
+  if (!state.cards.length && state.activeId !== "")
+    throw Error("空卡片列表不能指定上屏卡片");
+  const s = state.settings;
+  if (
+    !s ||
+    typeof s.buttons !== "object" ||
+    !s.buttons ||
+    Object.keys(s.buttons).length !== 8
+  )
+    throw Error("按键配置不完整");
+  for (const key of ["quietEnabled", "poweredManagement", "muted"] as const)
+    if (typeof s[key] !== "boolean") throw Error("设备设置类型不正确");
+  for (const [value, maximum] of [
+    [s.triggerMask, 31],
+    [s.quietStart, 1439],
+    [s.quietEnd, 1439],
+    [s.volume, 100],
+  ])
+    if (!Number.isInteger(value) || value < 0 || value > maximum)
+      throw Error("设备设置超出范围");
+  if (
+    !Number.isInteger(s.intervalSeconds) ||
+    s.intervalSeconds < 0 ||
+    s.intervalSeconds > 86400 ||
+    (s.intervalSeconds > 0 && s.intervalSeconds < 60)
+  )
+    throw Error("刷新间隔为 0（关闭）或 60–86400 秒");
+  if (
+    !Array.isArray(s.dailyMinutes) ||
+    s.dailyMinutes.length > 24 ||
+    s.dailyMinutes.some((v) => !Number.isInteger(v) || v < 0 || v > 1439)
+  )
+    throw Error("每日时刻格式不正确");
+  if (
+    !Number.isInteger(s.timezoneMinutes) ||
+    s.timezoneMinutes < -720 ||
+    s.timezoneMinutes > 840
+  )
+    throw Error("时区超出范围");
+  if (Object.hasOwn(s.buttons, "ok.long"))
+    throw Error("确认键长按固定保留为菜单");
+  for (const key of Object.keys(emptyState().settings.buttons))
+    if (
+      ![
+        "none",
+        "previous",
+        "next",
+        "refresh",
+        "clear",
+        "manage",
+        "sleep",
+      ].includes(s.buttons[key])
+    )
+      throw Error("按键动作不正确");
+}
+export function parseImport(text: string): DeviceState {
+  if (new TextEncoder().encode(text).length > 768 * 1024)
+    throw Error("导入文件过大");
+  const value = JSON.parse(text) as DeviceState;
+  validate(value);
+  return value;
+}

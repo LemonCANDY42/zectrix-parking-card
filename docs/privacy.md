@@ -17,3 +17,9 @@ git check-ignore local/parking-card.config.json
 ```
 
 `git status --short` must not list files below `local/`. The `git check-ignore` command must report that the local configuration is ignored.
+
+## Standalone manager
+
+Cards, image data, contact details and configuration reside on the device. The device is the authoritative state owner. Browsers and the offline iPhone editor do not contact a project server or analytics service. Exported JSON includes editable personal content and must be handled as private data. iPhone exports use the system share sheet and remove the temporary file afterward. Browser tokens use sessionStorage; native tokens are per-device, non-synchronizing Keychain items accessible only while unlocked. Wi-Fi credentials are stored in device NVS.
+
+The local HTTP management interface uses application authorization and a protected AP when not on an existing LAN. It is not an HTTPS or public internet service. Flash backups include original credentials and must stay in the private backup locations, outside Git and maintenance-document synchronization. Physical custom reset revokes manager access but does not restore original firmware.

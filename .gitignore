@@ -39,3 +39,10 @@ flash-backups/
 *.nvs.bin
 *.elf
 *.map
+
+# Generated shared editor and local Xcode state
+firmware/main/web.html.gz
+ios/NOTE4/Resources/editor.html
+ios/NOTE4.xcodeproj/
+.xcodebuildmcp/
+.playwright-cli/

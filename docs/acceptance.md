@@ -1,0 +1,40 @@
+# Acceptance evidence — 2026-09-09
+
+Status: **in progress, not a completed first release**.
+
+| Gate | Evidence | Status |
+|---|---|---|
+| Original recovery image | Two complete 16 MiB reads matched; local, iCloud local directory and verified NAS mount copies read back identically | Passed; iCloud remote synchronization unverified |
+| Security/identity | ESP32-S3 revision 0.2, 16 MiB Flash, 8 MiB PSRAM; disabled secure boot and flash encryption checked before writing | Passed |
+| Core logic | Native production lifecycle, scheduler, gesture and CRC/chunk tests | Passed |
+| Store recovery | Production Store under filesystem shims: stale revisions, incomplete staging, interrupted rotation, corrupt current and failed staging | Passed; not electrical power-cut testing |
+| Web model/raster | Eight Vitest cases; TypeScript check and gzip build | Passed |
+| Browser display | Desktop and 390 px mobile viewport; default parking card rendered, card creation/copy/rename exercised | Passed for preview |
+| QR image | Apple Vision decoded the final 400 × 300 BW preview, including both placeholder numbers | Passed for raster; screen scan pending |
+| iPhone application | NOTE4 scheme built and launched on iPhone 17 Pro simulator, iOS 26.5; bundled page rendered | Simulator render passed; real-device launch also passed |
+| iPhone signing | Corrected the development-team selection and used existing automatic signing; NOTE4 installed and launched on the connected iPhone | Passed for install/launch; further phone use paused by user |
+| Firmware build | ESP-IDF v5.5.1, ESP32-S3; bootloader and app linked; app fits 6 MiB partition | Passed |
+| USB installation | Bootloader, partition table, initial NVS and app written with per-segment device hash validation | Passed for write integrity |
+| Hardware boot | PSRAM memory test, RTC and NFC initialization observed; initial menu draw exposed task stack overflow; corrected by heap-owned canvases and large-stack-frame compile check | Corrected build reflashed; user confirmed short OK press wakes into the functional menu. A complete post-fix trace reached normal deep sleep; later USB installation also succeeded |
+| Physical editor chains | Device menu authorization, Web via AP/LAN, iPhone offline BLE transfer, duplicate/disconnect/concurrent-client paths | Pending |
+| Display and power | On-screen alignment and QR scan, partial/full/gray transitions, buttons, wake suppression, sleep without reboot loops | Pending |
+| Recovery rehearsal | Full original flash rewrite, verify, original boot, mini-program connection/image push, then reinstall custom firmware | Pending |
+| Energy and duration | Battery-side current and BLE/refresh energy plus 24-hour static/scheduled observation | Pending; available USB-C meter cannot establish battery-side microamp current |
+
+Private backups and raw device logs are excluded from source control and public reports. Compile, preview and detection results are not substituted for real display, radio, restore or power acceptance.
+
+User additionally confirmed the Wi-Fi management screen displays its connection details and five-minute idle notice. A complete captured boot trace reached `entering deep sleep; scheduled=0` at approximately 33 seconds without another reset or stack overflow. A subsequent boot after user interaction mounted custom storage without the previous LittleFS error.
+
+The latest installed image includes BLE cleanup, strict state validation and the other post-crash fixes. The shared display refresh optimization (all B/W surfaces, unchanged-frame skip, menu click delay removal) has been built, written and verified on the same device. The first captured full frame took 1165 ms; three consecutive menu arrow partial refreshes covered 8 × 31 pixels and each took 753 ms in the captured run. The user confirmed partial navigation and the reserved long-OK menu entry. These few observations do not establish latency percentiles or long-run ghosting behavior. Native tests cover unchanged frames, menu arrow bounds, bottom-right pixel alignment, missing base and immediate menu click/long-press behavior. Broader screen transitions and long-run ghosting remain unverified.
+
+Management access-page background-refresh suppression has compiled, been written and verified. Its new boot completed without the earlier stack overflow; physical confirmation that the access screen stays visible is pending. One earlier write was interrupted by USB unplugging; the subsequent complete write verified every segment successfully.
+
+Mac hotspot connection and further iPhone device use are paused at the user's request. The Mac Wi-Fi was not switched. The installed phone app is left in place; its Bluetooth transport has not been hardware-accepted.
+
+Current installed image hashes:
+
+```text
+8ee36423702f2438e4494d4b01345118ec25e7cdf3746d42aa31a8c064e0109d  bootloader.bin
+37d280933d6cbbe68b669cff7594c189d79797074a617a4e463e322c414ae766  partition-table.bin
+50bb3d1fa8de73eb8f7975ce8793517b07c730f3878730c4a9a8f034f02e791a  note4_manager.bin
+```

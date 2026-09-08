@@ -1,0 +1,90 @@
+import { uuid } from "./model";
+export interface Envelope {
+  v: 1;
+  id: string;
+  op: string;
+  payload: unknown;
+  token?: string;
+}
+interface Reply<T = unknown> {
+  v: 1;
+  id: string;
+  ok: boolean;
+  data: T;
+  error?: string;
+}
+declare global {
+  interface Window {
+    webkit?: {
+      messageHandlers: {
+        note4?: { postMessage: (message: unknown) => Promise<unknown> };
+      };
+    };
+  }
+}
+const native = () => window.webkit?.messageHandlers.note4;
+let token = "";
+try {
+  token = sessionStorage.getItem("note4-token") ?? "";
+} catch {
+  /* WKWebView private origin. */
+}
+export async function nativeCall(message: unknown): Promise<unknown> {
+  if (!native()) throw Error("未连接蓝牙客户端");
+  return native()!.postMessage(message);
+}
+export async function restoreToken() {
+  if (native()) {
+    token = String((await nativeCall({ kind: "token.get" })) ?? "");
+  }
+}
+export async function setToken(value: string) {
+  token = value;
+  if (native()) await nativeCall({ kind: "token.set", value });
+  else sessionStorage.setItem("note4-token", value);
+}
+export function hasToken() {
+  return !!token;
+}
+export function isNative() {
+  return !!native();
+}
+let demoHandler: ((r: Envelope) => Promise<Reply>) | undefined;
+export function useDemo(handler: (r: Envelope) => Promise<Reply>) {
+  demoHandler = handler;
+  token = "demo";
+}
+export async function request<T>(
+  op: string,
+  payload: unknown = {},
+): Promise<T> {
+  const envelope: Envelope = { v: 1, id: uuid(), op, payload, token };
+  let reply: Reply<T>;
+  if (demoHandler) reply = (await demoHandler(envelope)) as Reply<T>;
+  else if (native())
+    reply = (await nativeCall({ kind: "rpc", request: envelope })) as Reply<T>;
+  else {
+    const response = await fetch("/api/v1/rpc", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(envelope),
+      signal: AbortSignal.timeout(60000),
+    });
+    if (!response.ok) throw Error("设备连接中断，请唤醒设备并重新连接");
+    reply = await response.json();
+  }
+  if (reply.id !== envelope.id || reply.v !== 1) throw Error("设备协议不匹配");
+  if (!reply.ok) {
+    const messages: Record<string, string> = {
+      revision_conflict: "设备已被另一客户端修改，请先导出草稿，再重新读取设备",
+      unauthorized: "授权已失效，请重新连接",
+      management_closed: "设备已休眠，请长按确认键打开管理",
+      invalid_access_code: "访问码不正确",
+      claim_expired: "授权已过期，请重新开始",
+      storage_recovery_required: "请在设备菜单中初始化存储",
+      storage_full: "设备存储空间不足",
+    };
+    throw Error(messages[reply.error ?? ""] ?? reply.error ?? "操作失败");
+  }
+  return reply.data;
+}

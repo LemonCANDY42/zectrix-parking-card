@@ -7,9 +7,19 @@
   "scripts": {
     "render:local": "node scripts/render-local.mjs",
     "render:example": "node scripts/render-local.mjs --config config/parking-card.example.json --out .tmp/example",
-    "verify": "node scripts/verify-public.mjs"
+    "verify": "node scripts/verify-public.mjs",
+    "web:dev": "vite web --host 127.0.0.1",
+    "web:build": "tsc -p web/tsconfig.json && node scripts/build-web.mjs",
+    "test": "vitest run"
   },
   "dependencies": {
     "qrcode": "1.5.4"
+  },
+  "devDependencies": {
+    "@types/node": "22.18.0",
+    "@types/qrcode": "1.5.5",
+    "typescript": "5.9.3",
+    "vite": "6.4.3",
+    "vitest": "3.2.7"
   }
 }

@@ -1,0 +1,50 @@
+# NOTE4 RPC v1
+
+All RPC mutations execute on one main-task queue. HTTP and BLE use identical JSON envelopes:
+
+```json
+{"v":1,"id":"unique-client-request-id","op":"state.get","token":"private-token","payload":{}}
+```
+
+Replies have matching `v` and `id`, boolean `ok`, and either `data` or `error`. Limits: eight cards, 32 components/card, 768 KiB committed JSON. Frame encoding: 400 × 300 row-major; BW 15,000 bytes, MSB first (1 = white); gray 60,000 bytes, high nibble first (0 = black, 15 = white). Frames are base64 within the document. One BW clock overlay is allowed per card. Unicode editable content remains in the document; only the packed frame and optional clock raster are displayed.
+
+## Authorization
+
+The user opens management physically. `claim.begin` with `payload.code` matching the screen returns `claimId` and asks for physical OK. `claim.poll` with that ID returns `approved` and, after approval, a private token. Claims expire after 60 seconds. Tokens persist in device NVS and per-device iPhone Keychain; Web keeps its token in sessionStorage. Factory data reset revokes the token. APIs do not use CORS; host and origin are checked, and simple cross-site POST types are rejected. HTTP is local plaintext over the user-selected LAN or password-protected device AP; never port-forward it.
+
+## Operations
+
+| Operation | Payload | Result / behavior |
+|---|---|---|
+| `capabilities` | `{}` | Protocol and resource limits; honest hardware acceptance status |
+| `status` | `{}` | Device state, revision, displayedRevision, cardVisible, power/clock/storage state; does not renew management idle timeout |
+| `activity` | `{}` | Explicit editor interaction; renews management window |
+| `state.get` | `{}` | Complete authoritative editable state |
+| `state.put` | `{expectedRevision, state}` | Validates, stages, syncs and commits; increments revision; stale revision returns `revision_conflict` |
+| `refresh` / `clear` | `{}` | Schedules a coalesced update / full update; response does not promise completion |
+| `sleep` | `{}` | Sleeps once transfer, write and display activity is complete |
+| `time.set` | `{epoch}` | Sets system time and RTC, recalculates scheduler |
+| `parking.start` | `{}` | Records current parking timestamp |
+| `network.configure` | `{ssid,password}` | Applies on next Wi-Fi management window |
+| `diagnostics` | `{}` | RTC/NFC reads and LED command; confirm physically |
+| `audio.test` | `{}` | Output request and microphone RMS; confirm physically |
+
+HTTP endpoint: `POST /api/v1/rpc`, `Content-Type: application/json`. The page is a self-contained gzip resource. No third-party asset host or data endpoint is required. `displayedRevision == revision && cardVisible` is necessary to report “on screen”; upload success alone is insufficient.
+
+State updates use optimistic concurrency. On a lost save reply, read current state; never blindly overwrite using a new revision. Repeated BLE chunks are accepted only if bytes match. Repeated finalization returns the same prepared transport reply; a new complete RPC is a new operation, so `state.put` retries with the old expected revision conflict instead of silently overwriting. Explicit refresh/clock commands are naturally repeatable; `parking.start` records the retry's current timestamp.
+
+## BLE transport
+
+Service `F4280001-A6FE-4CF1-9CD4-67BABE014000`; RX write-with-response `F4280002-…`; TX read `F4280003-…`. Both characteristics require encrypted, authenticated LE Secure Connections pairing. Device displays the six-digit iOS pairing PIN. Application authorization above is also required.
+
+All integers are unsigned 32-bit little-endian; CRC is IEEE CRC32. Packet operations:
+
+1. RX `[1, total:4, crc:4]`: start one request, bounded allocation.
+2. RX `[2, offset:4, bytes…]`: contiguous append; identical duplicate chunks accepted; gaps/conflicting duplicates rejected.
+3. RX `[3]`: verify size/CRC and enqueue RPC. Repeat while processing/ready does not execute again.
+4. TX control `[status:1, responseSize:4, responseCRC:4]`: 0 idle, 1 receiving, 2 processing, 3 ready, 4 error.
+5. RX `[4, offset:4]`, then TX `[5, offset:4, up to 180 response bytes]` retrieves data.
+6. RX `[5]` switches TX back to control.
+7. RX `[6]` ends/aborts a completed or receiving transfer; processing work cannot be aborted mid-commit.
+
+With-response writes provide per-chunk acknowledgment. The app validates offsets and response CRC, then sends 6. A 15-second packet timeout or disconnect drops partial transport data. A started main-task commit is allowed to finish; disconnect never frees a queued request still in use. Radio closure waits for active transport ownership to end. No wireless wake from deep sleep or OTA is provided.
