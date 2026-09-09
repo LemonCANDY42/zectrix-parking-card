@@ -28,7 +28,23 @@ let state = emptyState(),
   renderVersion = 0,
   editVersion = 0;
 const app = document.querySelector<HTMLDivElement>("#app")!;
-app.innerHTML = `<header><a class="brand" href="#">NOTE4<span>独立卡片管理</span></a><span id="connection">尚未连接设备</span><button id="connect">连接设备</button></header><main><aside><div class="section-title">我的卡片 <span id="count">0 / 8</span></div><div id="cards"></div><button id="add" class="wide">＋ 新建停车牌</button><div class="aside-bottom"><button id="import">导入</button><button id="export">导出草稿</button><button id="read">重新读取</button></div></aside><section class="workspace"><div class="toolbar"><input id="name" aria-label="卡片名称" placeholder="选择或创建卡片"><button id="duplicate">复制</button><button id="move">上移</button><button id="delete">删除</button></div><div class="canvas-area"><div class="paper"><canvas id="canvas" width="400" height="300" aria-label="400 × 300 卡片预览"></canvas><div id="selection"></div></div><p class="caption">400 × 300 · 拖动组件移动位置，拖动右下角调整大小</p><p id="preview-error" role="alert"></p></div><div id="tools" class="tools"></div><div class="savebar"><div><strong id="saved">尚未读取设备</strong><small id="displayed">预览不代表设备已刷新</small></div><button id="save" class="primary">保存到设备</button><button id="refresh">立即上屏</button></div></section><aside class="properties"><details open><summary>组件属性</summary><div id="props">选择画布上的组件</div></details><details><summary>显示与刷新</summary><div id="settings"></div></details><details><summary>按键动作</summary><div id="buttons"></div><p class="hint">确认键长按 2 秒固定进入菜单。深睡用下键或确认键唤醒。</p></details><details><summary>设备与网络</summary><div id="device"><p>连接后读取真实状态</p></div><button id="time">使用手机／电脑时间校时</button><button id="parking">记录当前停车时间</button><button id="clear">全刷清残影</button><button id="wifi">管理两组 Wi-Fi</button><button id="diagnostics">基础检测</button><button id="audio">音频检测</button><button id="sleep">设备休眠</button><p class="hint">扬声器、麦克风及 NFC 仅基础检测，实机验收待完成。USB 电流不代表电池侧深睡电流。</p></details></aside></main><div id="toast" role="status" aria-live="polite"></div><dialog id="auth"><h2>连接你的 NOTE4</h2><p>长按设备确认键进入菜单，打开 Wi-Fi 或蓝牙管理。</p><div id="ble"></div><label>设备屏幕上的访问码<input id="code" inputmode="numeric" autocomplete="off"></label><p class="hint">提交后，请在设备上按确认键授权。</p><div class="actions"><button id="cancel">取消</button><button id="authorize" class="primary">请求授权</button></div></dialog><dialog id="network-dialog"><h2>Wi-Fi 配置</h2><p>保存后，在 NOTE4 菜单选择对应网络。当前连接保持不变。</p><label>使用场景<select id="network-profile"><option value="mobile">移动 Wi-Fi · U60 Pro</option><option value="home">家庭 Wi-Fi · 小米</option></select></label><label>Wi-Fi 名称<input id="network-ssid" autocomplete="off" autocapitalize="none" spellcheck="false"></label><label>密码<input id="network-password" type="password" autocomplete="new-password" placeholder="同一网络留空则保留已保存密码"></label><label><input id="network-open" type="checkbox">这是无需密码的开放网络</label><p id="network-hint" class="hint" role="alert"></p><p class="hint">NOTE4 仅连接 2.4 GHz。设备热点无需此处配置；三种模式都在设备菜单切换。连接失败时可用设备热点重新配置。</p><div class="actions"><button id="network-forget">清除此配置</button><button id="network-cancel">取消</button><button id="network-save" class="primary">保存配置</button></div></dialog><input id="file" type="file" accept="application/json" hidden>`;
+app.innerHTML = `<header><a class="brand" href="#">NOTE4<span>设备控制台</span></a><span id="connection">尚未连接设备</span><button id="connect" class="primary">连接设备</button></header>
+<nav class="main-nav" aria-label="主要功能"><button data-view="device-view" aria-current="page">设备管理</button><button data-view="settings-view">设备设置</button><button data-view="pages-view">页面配置</button></nav>
+<main>
+<section id="device-view" class="view overview" aria-labelledby="device-title">
+  <div class="view-heading"><div><p class="eyebrow">设备管理</p><h1 id="device-title">你的 NOTE4</h1><p class="subtle">查看设备状态，管理连接与日常操作。</p></div><button id="read">重新读取设备</button></div>
+  <div class="device-summary"><div><span>电池</span><strong id="battery-summary">—</strong><small id="power-summary">连接后读取</small></div><div><span>管理连接</span><strong id="network-summary">尚未连接</strong><small id="network-detail">从设备菜单开启管理</small></div><div><span>选用页面</span><strong id="page-summary">—</strong><small id="page-detail">连接后读取</small></div></div>
+  <div class="management-layout"><section class="management-section"><h2>连接与网络</h2><div id="device"><p class="subtle">连接设备后显示网络地址与运行状态。</p></div><button id="wifi">配置移动与家庭 Wi-Fi</button><p class="hint">保存 Wi-Fi 后，在 NOTE4 菜单选择要连接的网络。</p></section><section class="management-section"><h2>功能</h2><button class="feature-link" data-view="pages-view"><span><strong>页面配置</strong><small>管理卡片、编辑内容与显示样式</small></span><span aria-hidden="true">→</span></button><button class="feature-link" data-view="settings-view"><span><strong>设备设置</strong><small>定时刷新、按键、供电与声音</small></span><span aria-hidden="true">→</span></button></section></div>
+  <section class="management-section"><h2>日常操作</h2><div class="device-actions"><button id="time">同步时间</button><button id="parking">记录停车时间</button><button id="refresh">刷新屏幕</button><button id="clear">全刷清残影</button><button id="sleep">设备休眠</button></div></section>
+  <details class="device-diagnostics"><summary>设备检测</summary><div class="device-actions"><button id="diagnostics">基础检测</button><button id="audio">音频检测</button></div><p class="hint">检查 RTC、NFC 与音频硬件。结果不代表完整硬件验收。</p></details>
+</section>
+<section id="settings-view" class="view settings-view" aria-labelledby="settings-title" hidden><div class="view-heading"><div><p class="eyebrow">设备设置</p><h1 id="settings-title">刷新、按键与声音</h1><p class="subtle">调整完成后，使用底部的“保存更改”。</p></div></div><div id="settings" class="settings-grid"></div><section class="settings-group button-settings"><h2>按键动作</h2><p class="hint">确认键长按 2 秒固定进入菜单；下键或确认键可唤醒设备。</p><div id="buttons" class="button-grid"></div></section></section>
+<section id="pages-view" class="view pages-view" aria-label="页面配置" hidden><aside class="card-list"><div class="section-title">我的页面 <span id="count">0 / 8</span></div><div id="cards"></div><button id="add" class="wide">＋ 新建停车牌</button><div class="aside-bottom"><button id="import">导入配置</button><button id="export">导出草稿</button></div></aside><section class="workspace"><div class="toolbar"><input id="name" aria-label="页面名称" placeholder="选择或创建页面"><button id="duplicate">复制</button><button id="move">上移</button><button id="delete">删除</button></div><div class="canvas-area"><div class="paper"><canvas id="canvas" width="400" height="300" aria-label="400 × 300 页面预览"></canvas><div id="selection"></div></div><p class="caption">400 × 300 · 拖动组件移动位置，拖动右下角调整大小</p><p id="preview-error" role="alert"></p></div><div id="tools" class="tools"></div></section><aside class="properties"><details open><summary>组件属性</summary><div id="props">选择画布上的组件</div></details><details open><summary>页面显示样式</summary><div id="card-settings"></div></details></aside></section>
+</main>
+<footer class="savebar"><div><strong id="saved">尚未读取设备</strong><small id="displayed">连接后查看屏幕状态</small></div><button id="save" class="primary">保存更改</button></footer>
+<div id="toast" role="status" aria-live="polite"></div>
+<dialog id="auth"><h2>连接你的 NOTE4</h2><p>长按设备确认键进入菜单，打开 Wi-Fi 或蓝牙管理。</p><div id="ble"></div><label>设备屏幕上的访问码<input id="code" inputmode="numeric" autocomplete="off"></label><p id="auth-hint" class="hint" role="status" aria-live="polite">提交后，请在设备上按确认键授权。</p><div class="actions"><button id="cancel">取消</button><button id="authorize" class="primary">请求授权</button></div></dialog>
+<dialog id="network-dialog"><h2>Wi-Fi 配置</h2><p>保存后，在 NOTE4 菜单选择对应网络。当前连接保持不变。</p><label>使用场景<select id="network-profile"><option value="mobile">移动 Wi-Fi · U60 Pro</option><option value="home">家庭 Wi-Fi · 小米</option></select></label><label>Wi-Fi 名称<input id="network-ssid" autocomplete="off" autocapitalize="none" spellcheck="false"></label><label>密码<input id="network-password" type="password" autocomplete="new-password" placeholder="同一网络留空则保留已保存密码"></label><label><input id="network-open" type="checkbox">这是无需密码的开放网络</label><p id="network-hint" class="hint" role="alert"></p><p class="hint">NOTE4 仅连接 2.4 GHz。设备热点无需此处配置；三种模式都在设备菜单切换。连接失败时可用设备热点重新配置。</p><div class="actions"><button id="network-forget">清除此配置</button><button id="network-cancel">取消</button><button id="network-save" class="primary">保存配置</button></div></dialog><input id="file" type="file" accept="application/json" hidden>`;
 const $ = <T extends HTMLElement = HTMLElement>(id: string) =>
   document.getElementById(id) as T;
 const card = () => state.cards.find((c) => c.id === state.activeId);
@@ -41,45 +57,90 @@ const esc = (v: unknown) =>
         c
       ]!,
   );
+let toastTimer: ReturnType<typeof setTimeout> | undefined;
 function toast(message: string) {
+  clearTimeout(toastTimer);
   $("toast").textContent = message;
+  if (message) toastTimer = setTimeout(() => { $("toast").textContent = ""; }, 7000);
 }
+function finishFieldEdit() {
+  const field = document.activeElement;
+  if (field instanceof HTMLInputElement || field instanceof HTMLTextAreaElement || field instanceof HTMLSelectElement) field.blur();
+}
+function showView(id: string) {
+  finishFieldEdit();
+  document.querySelectorAll<HTMLElement>("main > .view").forEach(view => { view.hidden = view.id !== id; });
+  document.querySelectorAll<HTMLButtonElement>(".main-nav [data-view]").forEach(button => {
+    if (button.dataset.view === id) button.setAttribute("aria-current", "page");
+    else button.removeAttribute("aria-current");
+  });
+  if (id === "pages-view") { void preview(); selection(); }
+  window.scrollTo({top: 0, behavior: "instant"});
+}
+document.querySelectorAll<HTMLButtonElement>("[data-view]").forEach(button => {
+  button.onclick = () => showView(button.dataset.view!);
+});
+
 async function run(fn: () => Promise<void>) {
   if (busy) return;
   busy = true;
   document.body.classList.add("busy");
+  $<HTMLButtonElement>("save").disabled = true;
   const networkControls = document.querySelectorAll<HTMLInputElement | HTMLSelectElement | HTMLButtonElement>("#network-dialog input, #network-dialog select, #network-dialog button");
   networkControls.forEach(control => control.disabled = true);
   try {
     await fn();
   } catch (e) {
     const message = e instanceof Error ? e.message : String(e);
-    toast(message);
+    if ($<HTMLDialogElement>("auth").open) $("auth-hint").textContent = message;
+    else toast(message);
     if ($<HTMLDialogElement>("network-dialog").open) $("network-hint").textContent = message;
   } finally {
     busy = false;
     document.body.classList.remove("busy");
+    updatePageSummary();
     networkControls.forEach(control => control.disabled = false);
   }
+}
+function updatePageSummary() {
+  $<HTMLButtonElement>("save").disabled = !dirty || busy;
+  const stale = status && status.revision !== state.revision;
+  $("page-summary").textContent = stale ? "待读取" : card()?.name ?? "暂无页面";
+  $("page-detail").textContent = dirty ? "草稿有未保存的更改" : stale ? "设备内容已更新，请重新读取" : status?.cardVisible && status.displayedRevision === status.revision ? "已显示在屏幕上" : status ? "尚未上屏" : "连接后读取";
 }
 function changed() {
   editVersion++;
   dirty = true;
   $("saved").textContent = "有未保存的更改";
+  updatePageSummary();
   void preview();
 }
 function showStatus(s: DeviceStatus) {
   status = s;
   $("connection").textContent = "设备已连接";
+  $("connect").textContent = "重新连接";
+  $("battery-summary").textContent = s.batteryValid ? `${s.batteryPercent}%` : "电量未知";
+  $("power-summary").textContent = s.charging ? "正在充电" : s.externalPower ? "外接电源" : "电池供电";
+  $("network-summary").textContent = s.network ? networkModes[s.network.mode] ?? s.network.mode : s.address ? "Wi-Fi" : "蓝牙";
+  $("network-detail").textContent = s.network ? networkStates[s.network.state] ?? s.network.state : "设备已连接";
+  updatePageSummary();
   $("saved").textContent = dirty
     ? "有未保存的更改"
-    : `已保存到设备 · v${s.revision}`;
+    : "所有更改已保存";
   $("displayed").textContent =
     s.cardVisible && s.displayedRevision === s.revision
       ? "已上屏"
-      : `尚未上屏 · 屏幕版本 ${s.displayedRevision}`;
-  $("device").textContent =
-    `${s.state} · ${s.batteryValid ? s.batteryPercent + "%" : "电量未知"}${s.charging ? " · 充电中" : ""}\n${s.network ? `${networkModes[s.network.mode] ?? s.network.mode} · ${networkStates[s.network.state] ?? s.network.state}\n${s.network.ssid}\n${s.network.mdns ? "http://note4.local\n" : ""}${networkErrors[s.network.error] ?? s.network.error}\n` : ""}${s.address ? "http://" + s.address : ""}\n${s.error || ""}`;
+      : "页面尚未上屏";
+  const deviceStates: Record<string, string> = {management: "管理中", menu: "设备菜单", refreshing: "刷新中", display: "显示页面"};
+  $("device").textContent = [
+    `设备状态：${deviceStates[s.state] ?? s.state}`,
+    s.network?.ssid ? `Wi-Fi：${s.network.ssid}` : "",
+    s.address ? `管理地址：http://${s.address}` : "",
+    s.network?.mdns ? "本地名称：http://note4.local" : "",
+    s.network?.error ? networkErrors[s.network.error] ?? s.network.error : "",
+    s.storageHealthy === false ? "存储需要在设备菜单中初始化" : "",
+    s.error || "",
+  ].filter(Boolean).join("\n");
 }
 async function read() {
   if (dirty && !confirm("重新读取会替换未保存草稿，请先导出。是否继续？"))
@@ -136,6 +197,7 @@ const names: Record<ItemType, string> = {
 };
 function draw() {
   const c = card();
+  updatePageSummary();
   $("cards").innerHTML = state.cards
     .map(
       (v) =>
@@ -216,8 +278,10 @@ function drawProps() {
 function drawSettings() {
   const c = card(),
     s = state.settings;
+  $("card-settings").innerHTML =
+    `${c ? `<label>显示模式<select id="mode"><option value="bw">黑白</option><option value="gray" ${c.mode === "gray" ? "selected" : ""}>16 灰阶（静态）</option></select></label><label>黑白阈值<input id="threshold" type="range" min="1" max="254" value="${c.threshold}"></label><label><input id="dither" type="checkbox" ${c.dither ? "checked" : ""}> 图片抖动</label>` : ""}`;
   $("settings").innerHTML =
-    `${c ? `<label>显示模式<select id="mode"><option value="bw">黑白</option><option value="gray" ${c.mode === "gray" ? "selected" : ""}>16 灰阶（静态）</option></select></label><label>黑白阈值<input id="threshold" type="range" min="1" max="254" value="${c.threshold}"></label><label><input id="dither" type="checkbox" ${c.dither ? "checked" : ""}> 图片抖动</label>` : ""}<label>刷新间隔（秒，0 为关闭）<input data-setting="intervalSeconds" type="number" value="${s.intervalSeconds}" min="0" max="86400"></label><label>每日时刻（逗号分隔）<input id="daily" placeholder="08:00,18:00" value="${s.dailyMinutes.map((v) => String(Math.floor(v / 60)).padStart(2, "0") + ":" + String(v % 60).padStart(2, "0")).join(",")}"></label><label>时区偏移（分钟）<input data-setting="timezoneMinutes" type="number" value="${s.timezoneMinutes}"></label><label><input data-setting="quietEnabled" type="checkbox" ${s.quietEnabled ? "checked" : ""}> 夜间暂停定时刷新</label><div class="grid">${(["quietStart", "quietEnd"] as const).map((k) => `<label>${k === "quietStart" ? "开始" : "结束"}<input type="time" data-minute="${k}" value="${String(Math.floor(s[k] / 60)).padStart(2, "0")}:${String(s[k] % 60).padStart(2, "0")}"></label>`).join("")}</div><p class="hint">事件触发</p>${["按键", "保存", "客户端命令", "充电变化", "时钟边界"].map((n, k) => `<label><input data-trigger="${1 << k}" type="checkbox" ${s.triggerMask & (1 << k) ? "checked" : ""}> ${n}</label>`).join("")}<label><input data-setting="poweredManagement" type="checkbox" ${s.poweredManagement ? "checked" : ""}> 接电时持续管理</label><label>音量<input data-setting="volume" type="range" min="0" max="100" value="${s.volume}"></label><label><input data-setting="muted" type="checkbox" ${s.muted ? "checked" : ""}> 静音</label>`;
+    `<section class="settings-group"><h2>定时与刷新</h2><label>刷新间隔（秒，0 为关闭）<input data-setting="intervalSeconds" type="number" value="${s.intervalSeconds}" min="0" max="86400"></label><label>每日时刻（逗号分隔）<input id="daily" placeholder="08:00,18:00" value="${s.dailyMinutes.map((v) => String(Math.floor(v / 60)).padStart(2, "0") + ":" + String(v % 60).padStart(2, "0")).join(",")}"></label><label>时区偏移（分钟）<input data-setting="timezoneMinutes" type="number" value="${s.timezoneMinutes}"></label><label><input data-setting="quietEnabled" type="checkbox" ${s.quietEnabled ? "checked" : ""}> 夜间暂停定时刷新</label><div class="grid">${(["quietStart", "quietEnd"] as const).map((k) => `<label>${k === "quietStart" ? "开始" : "结束"}<input type="time" data-minute="${k}" value="${String(Math.floor(s[k] / 60)).padStart(2, "0")}:${String(s[k] % 60).padStart(2, "0")}"></label>`).join("")}</div><p class="hint">事件触发</p>${["按键", "保存", "客户端命令", "充电变化", "时钟边界"].map((n, k) => `<label><input data-trigger="${1 << k}" type="checkbox" ${s.triggerMask & (1 << k) ? "checked" : ""}> ${n}</label>`).join("")}</section><section class="settings-group"><h2>供电与声音</h2><label><input data-setting="poweredManagement" type="checkbox" ${s.poweredManagement ? "checked" : ""}> 接电时持续管理</label><label>音量<input data-setting="volume" type="range" min="0" max="100" value="${s.volume}"></label><label><input data-setting="muted" type="checkbox" ${s.muted ? "checked" : ""}> 静音</label></section>`;
   $("settings")
     .querySelectorAll<HTMLInputElement>("[data-setting]")
     .forEach(
@@ -462,7 +526,8 @@ paper.onpointerup = () => {
 paper.onpointercancel = () => {
   drag = undefined;
 };
-$("save").onclick = () =>
+$("save").onclick = () => {
+  finishFieldEdit();
   void run(async () => {
     const version = editVersion,
       draft = structuredClone(state);
@@ -480,7 +545,8 @@ $("save").onclick = () =>
     showStatus(s);
     toast("已保存到设备；上屏状态将单独确认");
   });
-$("read").onclick = () => void run(read);
+};
+$("read").onclick = () => { finishFieldEdit(); void run(read); };
 $("refresh").onclick = () =>
   void run(async () => {
     if (dirty) throw Error("请先保存更改");
@@ -569,6 +635,9 @@ $<HTMLInputElement>("file").onchange = () =>
     draw();
   });
 $("connect").onclick = () => {
+  toast("");
+  $("auth-hint").textContent = "提交后，请在设备上按确认键授权。";
+  $<HTMLInputElement>("code").value = "";
   $<HTMLDialogElement>("auth").showModal();
   if (isNative())
     void run(async () => {
@@ -594,7 +663,7 @@ $("connect").onclick = () => {
                 if (hasToken()) {
                   $<HTMLDialogElement>("auth").close();
                   await read();
-                } else toast("蓝牙已连接，请输入屏幕访问码");
+                } else $("auth-hint").textContent = "蓝牙已连接，请输入屏幕访问码";
               })),
         );
     });
@@ -605,7 +674,7 @@ $("authorize").onclick = () =>
     const { claimId } = await request<{ claimId: string }>("claim.begin", {
       code: $<HTMLInputElement>("code").value,
     });
-    toast("请在 NOTE4 上按确认键授权");
+    $("auth-hint").textContent = "请在 NOTE4 上按确认键授权";
     for (let n = 0; n < 55; n++) {
       await new Promise((r) => setTimeout(r, 1000));
       const result = await request<{ approved: boolean; token?: string }>(
@@ -614,8 +683,10 @@ $("authorize").onclick = () =>
       );
       if (result.approved && result.token) {
         await setToken(result.token);
+        $("auth-hint").textContent = "";
         $<HTMLDialogElement>("auth").close();
         await read();
+        toast("授权成功，设备已连接");
         return;
       }
     }

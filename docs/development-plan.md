@@ -6,6 +6,8 @@ Target: monochrome ZECTRIX NOTE4, ESP32-S3, 16 MiB Flash, octal 8 MiB PSRAM, 400
 
 The device owns one revisioned document containing cards, packed display frames and settings. A TypeScript editor is served by the device over local HTTP and bundled in the iPhone app. The app uses CoreBluetooth and Keychain; Safari Web Bluetooth, cloud services, accounts, Codex quotas and OTA are excluded.
 
+The Web console defaults to device management, with device settings and page configuration as separate categories. See [Web console organization](web-console.md).
+
 The display, persistence, physical input and power transitions are serialized in the firmware main task. HTTP and BLE enqueue the same versioned RPC. Transfer admission is closed before radio shutdown. An active transfer, queued RPC or display operation prevents sleep. Background status polling does not renew the five-minute management window; actual editor interactions do.
 
 ## Reference baseline

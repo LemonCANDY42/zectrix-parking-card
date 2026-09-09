@@ -1,0 +1,15 @@
+# Web console organization
+
+The device console opens on **设备管理**. Device-wide controls are primary; **页面配置** is one feature category. The same interface is served over Wi-Fi and bundled in the offline iPhone client.
+
+- **设备管理**: battery/power, management connection, selected-page status, network address, two Wi-Fi profiles, time/parking actions, refresh/clear/sleep and expandable hardware diagnostics.
+- **设备设置**: schedule, quiet hours, refresh triggers, powered management, sound and configurable buttons.
+- **页面配置**: card list, import/export, content canvas, component inspector and per-page display mode/threshold/dithering.
+
+Navigation does not discard drafts. Focused fields finish editing before switching views or saving. Settings and pages retain the existing shared document/revision save contract; the global Save changes button saves both and is disabled when there are no changes or a request is active. Saving is distinct from requesting display refresh. Page summaries distinguish unsaved drafts and revisions changed on the device.
+
+Authorization progress belongs inside the authorization dialog. On success it is cleared, the dialog closes, and a short success notification replaces it. General notifications clear after seven seconds; authorization/network form errors remain in their active dialog. A background status poll does not display or renew an authorization prompt.
+
+## Evidence
+
+The localhost fixture uses explicitly fake device data. The production bundled page was exercised at the normal desktop viewport and 390×844: authorization progress/success, default device view, category navigation, page creation/rename, device setting changes, shared save and reload. This does not substitute for physical Web writes or the iPhone Bluetooth transport. Refer to acceptance.md for installed-image and device evidence.

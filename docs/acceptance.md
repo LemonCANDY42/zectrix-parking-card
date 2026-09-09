@@ -58,3 +58,9 @@ The diagnostic HTTP-error build (source 1ca789f) was installed with segment veri
 The phone reproduction confirmed HTTP 403. The original handler has two possible rejection branches, so the exact branch is not yet established. A follow-up adds canonical device-IP redirects for foreign-host page requests, normalizes default-port/DNS-case comparison, and returns host/origin diagnostics when rejecting RPC. Native cases cover accepted default ports and rejected foreign/null origins; six transport cases pass. This remains a candidate fix until phone authorization succeeds.
 
 The origin follow-up (source 32fccc8) was installed with segment verification, preserving NVS; phone retest is pending.
+
+## Successful authorization and device-first console follow-up
+
+The user confirmed that after the origin-handling update the phone successfully completed device authorization and entered the Web interface. This confirms the tested connection flow, although the exact original Host/Origin variant was not captured. Editing/saving a physical device remains a separate gate. The user also confirmed the dual-code page displays normally.
+
+A lingering authorization notification was reproduced in the UI: the old global toast never cleared after success. Authorization progress now stays inside the dialog, is cleared on success, and a timed success notification replaces it. The console now defaults to device management with separate device-settings and page-configuration views. The production bundle passed localhost UI checks for authorization completion, 390×844 layout, category switching, page rename, setting edits, shared save and reload. Web model/transport tests (17) passed. The console update has not yet been installed on the physical device.
