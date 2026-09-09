@@ -13,7 +13,7 @@ The entry is **Wi-Fi + Web management** in the main device menu. UP/DOWN selects
 ## Configure once
 
 1. Open device hotspot: scan **1. Join Wi-Fi**, confirm the network connection, then scan **2. Open manager**. Complete normal device authorization using the displayed access code. Bluetooth management is also available.
-2. In the shared editor, expand **设备与网络**, select **管理两组 Wi-Fi**.
+2. In the shared console, open **设备管理**, then **配置移动与家庭 Wi-Fi**.
 3. Select the mobile or home profile and enter its SSID/password. An empty password preserves the existing password only when the SSID is unchanged. Explicitly select the open-network checkbox for a network without a password.
 4. Save. The current management session is not disconnected. Return to the device menu and select the intended mode to apply it.
 

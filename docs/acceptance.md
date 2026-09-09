@@ -36,7 +36,7 @@ Current installed image hashes:
 ```text
 8ee36423702f2438e4494d4b01345118ec25e7cdf3746d42aa31a8c064e0109d  bootloader.bin
 37d280933d6cbbe68b669cff7594c189d79797074a617a4e463e322c414ae766  partition-table.bin
-1662d333b27467f943411e55baff8af57180df93f1f6703d2159b73908c0f5ee  note4_manager.bin
+ac8fce147f217632e4531c7139fe5f7c93c5c2be0f9dc87b169329f2ff096e0d  note4_manager.bin
 ```
 
 ## Three-mode networking follow-up
@@ -63,4 +63,4 @@ The origin follow-up (source 32fccc8) was installed with segment verification, p
 
 The user confirmed that after the origin-handling update the phone successfully completed device authorization and entered the Web interface. This confirms the tested connection flow, although the exact original Host/Origin variant was not captured. Editing/saving a physical device remains a separate gate. The user also confirmed the dual-code page displays normally.
 
-A lingering authorization notification was reproduced in the UI: the old global toast never cleared after success. Authorization progress now stays inside the dialog, is cleared on success, and a timed success notification replaces it. The console now defaults to device management with separate device-settings and page-configuration views. The production bundle passed localhost UI checks for authorization completion, 390×844 layout, category switching, page rename, setting edits, shared save and reload. Web model/transport tests (17) passed. The console update has not yet been installed on the physical device.
+A lingering authorization notification was reproduced in the UI: the old global toast never cleared after success. Authorization progress now stays inside the dialog, is cleared on success, and a timed success notification replaces it. The console now defaults to device management with separate device-settings and page-configuration views. The production bundle passed localhost UI checks for authorization completion, 390×844 layout, category switching, page rename, setting edits, shared save and reload. Web model/transport tests (17) passed. The console update (source 2cf42a2) was installed with all segment hashes verified after original-backup and same-device checks, preserving NVS. The new console layout/notification behavior has browser-fixture evidence; its phone display remains to be confirmed.
