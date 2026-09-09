@@ -56,6 +56,13 @@ int main() {
   menu.update(true, 700, true);
   assert(menu.update(true, 2700, true) == Gesture::LongPress);
   assert(menu.update(false, 2800, true) == Gesture::None);
+  ButtonTracker click_then_hold;
+  click_then_hold.update(true,100);
+  assert(click_then_hold.update(false,150)==Gesture::None);
+  click_then_hold.update(true,250);
+  assert(click_then_hold.update(true,2250)==Gesture::LongPress);
+  assert(click_then_hold.update(false,2300)==Gesture::None);
+  assert(click_then_hold.update(false,3000)==Gesture::None);
   WakeStatusHold wake_hold(true,100);
   assert(!wake_hold.update(true,2099));
   assert(wake_hold.update(true,2100));
