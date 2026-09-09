@@ -131,8 +131,8 @@ void network_tick() {
   if (join.failed && failure.empty())
     failure = "connection_timeout";
 }
-static void headers(httpd_req_t *req) {
-  httpd_resp_set_hdr(req, "Cache-Control", "no-store");
+static void headers(httpd_req_t *req, bool cacheable = false) {
+  httpd_resp_set_hdr(req, "Cache-Control", cacheable ? "private, max-age=31536000, immutable" : "no-store");
   httpd_resp_set_hdr(req, "X-Content-Type-Options", "nosniff");
   httpd_resp_set_hdr(req, "Referrer-Policy", "no-referrer");
   httpd_resp_set_hdr(
@@ -148,7 +148,6 @@ static esp_err_t unavailable(httpd_req_t *req) {
 static esp_err_t page(httpd_req_t *req) {
   if (!management_open())
     return unavailable(req);
-  headers(req);
   char host[128] = {};
   httpd_req_get_hdr_value_str(req, "Host", host, sizeof(host));
   const auto address = network_address();
@@ -156,15 +155,16 @@ static esp_err_t page(httpd_req_t *req) {
     if (address.empty())
       return unavailable(req);
     const auto location = secure_request(req) ? "https://note4.local/" : "http://" + address + "/";
+    headers(req);
     httpd_resp_set_status(req, "302 Found");
     httpd_resp_set_hdr(req, "Location", location.c_str());
     return httpd_resp_sendstr(req, "Open the device address");
   }
   const bool body_font = !strcmp(req->uri, NOTE4_FONT_BODY_URI);
   const bool heading_font = !strcmp(req->uri, NOTE4_FONT_HEADING_URI);
+  headers(req, body_font || heading_font);
   if (body_font || heading_font) {
     httpd_resp_set_type(req, "font/woff2");
-    httpd_resp_set_hdr(req, "Cache-Control", "private, max-age=31536000, immutable");
     const auto *start = body_font ? body_font_start : heading_font_start;
     const auto *end = body_font ? body_font_end : heading_font_end;
     return httpd_resp_send(req, (const char *)start, end - start);
