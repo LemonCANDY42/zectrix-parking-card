@@ -1,3 +1,4 @@
+import {editImage} from "./image-editor";
 import {curatedCard,curatedNames} from "./curated-cards";
 import {powerMarkup,updatePowerView,setPowerConnection} from "./power-ui";
 import {parsePowerHistory,chargeNames,type PowerHistory} from "./power";
@@ -52,7 +53,7 @@ app.innerHTML = `<header><a class="brand" href="#">NOTE4<span>设备控制台</s
   <details class="device-diagnostics"><summary>设备检测</summary><div class="device-actions"><button id="diagnostics">基础检测</button><button id="audio">音频检测</button></div><p class="hint">检查 RTC、NFC 与音频硬件。结果不代表完整硬件验收。</p></details>
 </section>
 <section id="settings-view" class="view settings-view" aria-labelledby="settings-title" hidden><div class="view-heading"><div><p class="eyebrow">设备设置</p><h1 id="settings-title">刷新、按键与声音</h1><p class="subtle">调整完成后，使用底部的“保存更改”。</p></div></div><section class="management-section refresh-overview"><h2>刷新管理</h2><p>电子墨水屏会保留画面，无需持续刷新。普通停车牌通常只需保存后更新；显示时钟时再开启自动更新。</p><p id="refresh-summary" class="refresh-summary" aria-live="polite"></p><p id="refresh-next" class="hint"></p></section><div id="settings" class="settings-grid"></div><section class="settings-group button-settings"><h2>按键动作</h2><p class="hint">确认键长按 2 秒固定进入菜单；下键或确认键可唤醒设备。</p><div id="buttons" class="button-grid"></div></section></section>
-<section id="pages-view" class="view pages-view" aria-label="页面配置" hidden><aside class="card-list"><div class="section-title">我的页面 <span id="count">0 / 8</span></div><div id="cards"></div><label>卡片模板<select id="template"><option value="single">单号码布局</option><option value="dual">双手机 · 扫码拨打</option><option value="digital">数字时钟</option><option value="analog">指针时钟</option>${Object.entries(curatedNames).map(([key,name])=>`<option value="${key}">${name}</option>`).join("")}</select></label><button id="add" class="wide">＋ 新建卡片</button><div class="aside-bottom"><button id="import">导入配置</button><button id="export">导出草稿</button></div></aside><section class="workspace"><div class="toolbar"><input id="name" aria-label="页面名称" placeholder="选择或创建页面"><button id="duplicate">复制</button><button id="move">上移</button><button id="delete">删除</button></div><div class="canvas-area"><div class="paper"><canvas id="canvas" width="400" height="300" aria-label="400 × 300 页面预览"></canvas><div id="selection"></div></div><p class="caption">400 × 300 · 拖动组件移动位置，拖动右下角调整大小</p><p id="preview-error" role="alert"></p></div><div id="tools" class="tools"></div></section><aside class="properties"><details open><summary>组件属性</summary><div id="props">选择画布上的组件</div></details><details open><summary>页面显示样式</summary><div id="card-settings"></div></details></aside></section>
+<section id="pages-view" class="view pages-view" aria-label="页面配置" hidden><aside class="card-list"><div class="section-title">我的页面 <span id="count">0 / 8</span></div><div id="cards"></div><label>卡片模板<select id="template"><option value="single">单号码布局</option><option value="blank">空白画布 · 图片排版</option><option value="dual">双手机 · 扫码拨打</option><option value="digital">数字时钟</option><option value="analog">指针时钟</option>${Object.entries(curatedNames).map(([key,name])=>`<option value="${key}">${name}</option>`).join("")}</select></label><button id="add" class="wide">＋ 新建卡片</button><div class="aside-bottom"><button id="import">导入配置</button><button id="export">导出草稿</button></div></aside><section class="workspace"><div class="toolbar"><input id="name" aria-label="页面名称" placeholder="选择或创建页面"><button id="duplicate">复制</button><button id="move">上移</button><button id="delete">删除</button></div><div class="canvas-area"><div class="paper"><canvas id="canvas" width="400" height="300" aria-label="400 × 300 页面预览"></canvas><div id="selection"></div></div><p class="caption">400 × 300 · 拖动组件移动位置，拖动右下角调整大小</p><p id="preview-error" role="alert"></p></div><div id="tools" class="tools"></div></section><aside class="properties"><details open><summary>组件属性</summary><div id="props">选择画布上的组件</div></details><details open><summary>页面显示样式</summary><div id="card-settings"></div></details></aside></section>
 ${powerMarkup}
 </main>
 <footer class="savebar"><div><strong id="saved">尚未读取设备</strong><small id="displayed">连接后查看屏幕状态</small></div><button id="save" class="primary">保存更改</button></footer>
@@ -274,7 +275,7 @@ function drawProps() {
   const qrControls = i?.type === "qr" ? `<label>二维码内容来源<select id="qr-source"><option value="text" ${!i.phoneId ? "selected" : ""}>自定义文本 / 链接</option><option value="phone" ${i.phoneId ? "selected" : ""} ${!phones.length ? "disabled" : ""}>绑定手机号</option></select></label>${i.phoneId ? `<label>绑定哪个手机号<select id="qr-phone">${phones.map((phone,index) => `<option value="${esc(phone.id)}" ${phone.id === i.phoneId ? "selected" : ""}>手机号 ${index+1} · ${esc(phone.text?.replace(/\s+/g," ") || "未填写")}</option>`).join("")}</select></label><p class="hint">扫码可拨打所选号码。修改号码组件，二维码会自动更新；删除号码组件也会删除此二维码。</p>` : `<label>扫码显示的文本或链接<textarea data-prop="text" rows="4" placeholder="输入说明文字或完整网址">${esc(i.text)}</textarea></label><p class="hint">${phones.length ? "需要扫码拨号？将内容来源改为“绑定手机号”。" : "需要扫码拨号？先添加并填写一个“手机号”组件，再在这里绑定。"}</p>`}` : "";
   $("props").innerHTML = !i
     ? '<p class="hint">点击画布中的组件以编辑</p>'
-    : `<div class="section-title">${names[i.type]}<button id="remove-item">删除</button></div>${qrControls}${["text", "phone"].includes(i.type) ? `<label>内容<textarea data-prop="text" rows="4">${esc(i.text)}</textarea></label>` : ""}<div class="grid">${(["x", "y", "w", "h"] as const).map((k) => `<label>${{ x: "左边距", y: "上边距", w: "宽度", h: "高度" }[k]}<input type="number" data-prop="${k}" value="${i[k]}" min="${k === "x" || k === "y" ? 0 : 1}" max="400"></label>`).join("")}</div>${["text", "phone", "clock"].includes(i.type) ? `<label>字体<select data-prop="font">${Object.entries(fontNames).map(([value,label])=>`<option value="${value}" ${(i.font??"unifont")===value?"selected":""}>${label}</option>`).join("")}</select></label><label>字号<select data-prop="fontSize">${fontSizes(i.font).map(size=>`<option value="${size}" ${fontMetrics(i).size===size?"selected":""}>${size} px</option>`).join("")}</select></label><p class="hint">使用原生点阵或整数倍字号，预览与屏幕字形一致。</p>` : ""}${["text", "phone"].includes(i.type) ? `<label><input type="checkbox" data-prop="bold" ${i.bold ? "checked" : ""}> 粗体</label>` : ""}${i.type === "rect" ? `<label><input type="checkbox" data-prop="fill" ${i.fill ? "checked" : ""}> 实心</label>` : ""}${
+    : `<div class="section-title">${names[i.type]}<button id="remove-item">删除</button></div>${qrControls}${i.type === "image" ? `<button id="edit-image" type="button">裁切与风格化 · 更换图片</button><p class="hint">在本地处理图片，再应用到此组件。</p>` : ""}${["text", "phone"].includes(i.type) ? `<label>内容<textarea data-prop="text" rows="4">${esc(i.text)}</textarea></label>` : ""}<div class="grid">${(["x", "y", "w", "h"] as const).map((k) => `<label>${{ x: "左边距", y: "上边距", w: "宽度", h: "高度" }[k]}<input type="number" data-prop="${k}" value="${i[k]}" min="${k === "x" || k === "y" ? 0 : 1}" max="400"></label>`).join("")}</div>${["text", "phone", "clock"].includes(i.type) ? `<label>字体<select data-prop="font">${Object.entries(fontNames).map(([value,label])=>`<option value="${value}" ${(i.font??"unifont")===value?"selected":""}>${label}</option>`).join("")}</select></label><label>字号<select data-prop="fontSize">${fontSizes(i.font).map(size=>`<option value="${size}" ${fontMetrics(i).size===size?"selected":""}>${size} px</option>`).join("")}</select></label><p class="hint">使用原生点阵或整数倍字号，预览与屏幕字形一致。</p>` : ""}${["text", "phone"].includes(i.type) ? `<label><input type="checkbox" data-prop="bold" ${i.bold ? "checked" : ""}> 粗体</label>` : ""}${i.type === "rect" ? `<label><input type="checkbox" data-prop="fill" ${i.fill ? "checked" : ""}> 实心</label>` : ""}${
         i.type === "clock"
           ? `<label>显示<select data-prop="format">${Object.entries({
               time: "时间",
@@ -319,6 +320,13 @@ function drawProps() {
           drawProps();
         }),
     );
+  if (i?.type === "image") $("edit-image").onclick = () => void run(async () => {
+    const c=card()!;
+    const result=await editImage({src:i.src,width:i.w,height:i.h,allowGray:!c.items.some(x=>x.type==="clock")});
+    if(!result)return;
+    i.src=result.src;if(result.gray)c.mode="gray";
+    changed();drawSettings();
+  });
   if (i?.type === "qr") {
     $("qr-source").onchange = () => {
       try {
@@ -500,6 +508,7 @@ $("add").onclick = () => {
   if (state.cards.length >= 8) return toast("最多 8 张卡片");
   const template=$<HTMLSelectElement>("template").value;
   const c = template in curatedNames ? curatedCard(template as keyof typeof curatedNames) : template === "dual" ? dualPhoneParkingCard() : template === "digital" || template === "analog" ? clockCard(template) : parkingCard();
+  if(template==="blank") {c.name="图片卡片";c.items=[];}
   if(c.items.some(i=>i.type==="clock")) {c.refresh=copyRefreshRules(state.settings);c.refresh.triggerMask |= 16;}
   state.cards.push(c);
   state.activeId = c.id;
@@ -572,23 +581,14 @@ $("tools").onclick = (e) => {
     if (type === "clock") drawSettings();
   };
   if (type === "image") {
-    const input = document.createElement("input");
-    input.type = "file";
-    input.accept = "image/png,image/jpeg";
-    input.onchange = () =>
-      void run(async () => {
-        const file = input.files?.[0];
-        if (!file) return;
-        if (file.size > 130000) throw Error("请选择小于 130 KB 的图片");
-        const src = await new Promise<string>((resolve, reject) => {
-          const r = new FileReader();
-          r.onload = () => resolve(String(r.result));
-          r.onerror = reject;
-          r.readAsDataURL(file);
-        });
-        add(src);
-      });
-    input.click();
+    void run(async()=>{
+      const c=card()!;
+      const result=await editImage({allowGray:!c.items.some(x=>x.type==="clock")});
+      if(!result)return;
+      const i:Item={id:uuid(),type:"image",x:Math.floor((400-result.width)/2),y:Math.floor((300-result.height)/2),w:result.width,h:result.height,src:result.src};
+      c.items.push(i);selected=i.id;if(result.gray)c.mode="gray";
+      changed();drawProps();drawSettings();
+    });
   } else add();
 };
 let drag:

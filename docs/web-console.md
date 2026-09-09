@@ -25,3 +25,5 @@ The console, card text and clocks share the embedded GNU Unifont/Fusion Pixel fa
 The **电池与续航** view shows voltage-estimated charge and charger status, a bounded history plot, observed charging sessions and duration estimates computed in browser JavaScript (also used by the iOS WebView). It identifies missing/invalid history and disconnected stale readings. “确认这台设备” sends a finite three-flash identify command. Data gates prevent forecasts from sparse, flat, charging, clock-discontinuous or mixed-usage observations. State and history ownership are defined in power-management.md.
 
 Four additional templates provide a daily date/list, an editable three-item focus list, a black/white lighthouse and a static 16-gray mountain scene. The artworks are embedded from the official MIT-licensed reference and do not depend on network downloads.
+
+Image components open a local crop/style workspace before insertion or replacement. See [image preparation](image-preparation.md) for formats, processing, privacy and save behavior.
