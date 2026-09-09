@@ -36,9 +36,11 @@ Current installed image hashes:
 ```text
 8ee36423702f2438e4494d4b01345118ec25e7cdf3746d42aa31a8c064e0109d  bootloader.bin
 37d280933d6cbbe68b669cff7594c189d79797074a617a4e463e322c414ae766  partition-table.bin
-50bb3d1fa8de73eb8f7975ce8793517b07c730f3878730c4a9a8f034f02e791a  note4_manager.bin
+b1205f4c90f8126d119afb279175ab3ba94c74e835e09c4aa92823187203e37c  note4_manager.bin
 ```
 
 ## Three-mode networking follow-up
 
-Three explicit menu modes, two private revisioned profiles, bounded station reconnection, DHCP address/URL QR display and mDNS discovery have been implemented and built. Native network policy/profile tests passed; the Web suite now has 11 passing tests. The new profile dialog was checked using a localhost fixture, including a 390×844 layout and preserving an existing password without reading it back. These are implementation/preview results, not router acceptance. USB installation of this follow-up is pending; the installed hashes above still describe the preceding image.
+Three explicit menu modes, two private revisioned profiles, bounded station reconnection, DHCP address/URL QR display and mDNS discovery have been implemented and built. Native network policy/profile tests passed; the Web suite now has 11 passing tests. The new profile dialog was checked using a localhost fixture, including a 390×844 layout and preserving an existing password without reading it back. These are implementation/preview results, not router acceptance. USB installation of this follow-up completed with all segment hashes verified, after rechecking the three original backup copies and device identity/security. Existing NVS was preserved. The installed hashes above describe this three-mode image. Physical menu and access-page confirmation, router association and management acceptance remain pending.
+
+The captured three-mode boot identified the new 13:39:29 application build, passed the PSRAM memory test, initialized RTC/NFC and completed a 400×300 full draw in 1163 ms. No panic appeared in the captured segment; USB disconnected before a sleep marker, so this trace alone does not prove the final sleep transition.
