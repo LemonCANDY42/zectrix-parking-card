@@ -29,3 +29,7 @@ Four additional templates provide a daily date/list, an editable three-item focu
 Image components open a local crop/style workspace before insertion or replacement. See [image preparation](image-preparation.md) for formats, processing, privacy and save behavior.
 
 DOWN hold is fixed to the device quick-status overlay; its legacy schema field is not presented as an editable selector. The full-charge LED guide now says off; no steady/dismissal setting remains.
+
+## Phone country calling codes
+
+The phone component offers a country/region selector and local-number input. Existing numbers remain unchanged until edited; manual mode supports legacy text and non-geographic numbers. Selecting a region uses pinned libphonenumber-js minimal metadata to normalize national prefixes, avoid duplicate calling codes and check possible length. This is not ownership or service validation. Only the composed display text is stored; linked `tel:` QR payloads continue deriving from it. No protocol fields were added.

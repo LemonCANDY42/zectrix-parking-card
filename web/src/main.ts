@@ -1,3 +1,4 @@
+import {phoneRegions, splitPhone, composePhone} from "./phone";
 import {editImage} from "./image-editor";
 import {curatedCard,curatedNames} from "./curated-cards";
 import {powerMarkup,updatePowerView,setPowerConnection} from "./power-ui";
@@ -272,11 +273,13 @@ function draw() {
 }
 function drawProps() {
   const i = item();
+  const phoneParts = splitPhone(i?.text ?? "");
+  const phoneControls = i?.type === "phone" ? `<label>国家／地区区号<select id="phone-region"><option value="" ${!phoneParts.country ? "selected" : ""}>不添加区号 / 手动输入完整号码</option>${phoneRegions.map(r => `<option value="${r.country}" ${phoneParts.country===r.country ? "selected" : ""}>${esc(r.name)} +${r.code}</option>`).join("")}</select></label><label>${phoneParts.country ? "本地手机号" : "手机号"}<input id="phone-local" type="tel" autocomplete="off" value="${esc(phoneParts.local)}" placeholder="输入手机号"></label><p class="hint">选择区号后自动组合完整号码，绑定的拨号二维码同步更新。已有号码不会自动补区号。</p>` : "";
   const phones = card()?.items.filter(candidate => candidate.type === "phone") ?? [];
   const qrControls = i?.type === "qr" ? `<label>二维码内容来源<select id="qr-source"><option value="text" ${!i.phoneId ? "selected" : ""}>自定义文本 / 链接</option><option value="phone" ${i.phoneId ? "selected" : ""} ${!phones.length ? "disabled" : ""}>绑定手机号</option></select></label>${i.phoneId ? `<label>绑定哪个手机号<select id="qr-phone">${phones.map((phone,index) => `<option value="${esc(phone.id)}" ${phone.id === i.phoneId ? "selected" : ""}>手机号 ${index+1} · ${esc(phone.text?.replace(/\s+/g," ") || "未填写")}</option>`).join("")}</select></label><p class="hint">扫码可拨打所选号码。修改号码组件，二维码会自动更新；删除号码组件也会删除此二维码。</p>` : `<label>扫码显示的文本或链接<textarea data-prop="text" rows="4" placeholder="输入说明文字或完整网址">${esc(i.text)}</textarea></label><p class="hint">${phones.length ? "需要扫码拨号？将内容来源改为“绑定手机号”。" : "需要扫码拨号？先添加并填写一个“手机号”组件，再在这里绑定。"}</p>`}` : "";
   $("props").innerHTML = !i
     ? '<p class="hint">点击画布中的组件以编辑</p>'
-    : `<div class="section-title">${names[i.type]}<button id="remove-item">删除</button></div>${qrControls}${i.type === "image" ? `<button id="edit-image" type="button">裁切与风格化 · 更换图片</button><p class="hint">在本地处理图片，再应用到此组件。</p>` : ""}${["text", "phone"].includes(i.type) ? `<label>内容<textarea data-prop="text" rows="4">${esc(i.text)}</textarea></label>` : ""}<div class="grid">${(["x", "y", "w", "h"] as const).map((k) => `<label>${{ x: "左边距", y: "上边距", w: "宽度", h: "高度" }[k]}<input type="number" data-prop="${k}" value="${i[k]}" min="${k === "x" || k === "y" ? 0 : 1}" max="400"></label>`).join("")}</div>${["text", "phone", "clock"].includes(i.type) ? `<label>字体<select data-prop="font">${Object.entries(fontNames).map(([value,label])=>`<option value="${value}" ${(i.font??"unifont")===value?"selected":""}>${label}</option>`).join("")}</select></label><label>字号<select data-prop="fontSize">${fontSizes(i.font).map(size=>`<option value="${size}" ${fontMetrics(i).size===size?"selected":""}>${size} px</option>`).join("")}</select></label><p class="hint">使用原生点阵或整数倍字号，预览与屏幕字形一致。</p>` : ""}${["text", "phone"].includes(i.type) ? `<label><input type="checkbox" data-prop="bold" ${i.bold ? "checked" : ""}> 粗体</label>` : ""}${i.type === "rect" ? `<label><input type="checkbox" data-prop="fill" ${i.fill ? "checked" : ""}> 实心</label>` : ""}${
+    : `<div class="section-title">${names[i.type]}<button id="remove-item">删除</button></div>${qrControls}${i.type === "image" ? `<button id="edit-image" type="button">裁切与风格化 · 更换图片</button><p class="hint">在本地处理图片，再应用到此组件。</p>` : ""}${phoneControls}${i.type === "text" ? `<label>内容<textarea data-prop="text" rows="4">${esc(i.text)}</textarea></label>` : ""}<div class="grid">${(["x", "y", "w", "h"] as const).map((k) => `<label>${{ x: "左边距", y: "上边距", w: "宽度", h: "高度" }[k]}<input type="number" data-prop="${k}" value="${i[k]}" min="${k === "x" || k === "y" ? 0 : 1}" max="400"></label>`).join("")}</div>${["text", "phone", "clock"].includes(i.type) ? `<label>字体<select data-prop="font">${Object.entries(fontNames).map(([value,label])=>`<option value="${value}" ${(i.font??"unifont")===value?"selected":""}>${label}</option>`).join("")}</select></label><label>字号<select data-prop="fontSize">${fontSizes(i.font).map(size=>`<option value="${size}" ${fontMetrics(i).size===size?"selected":""}>${size} px</option>`).join("")}</select></label><p class="hint">使用原生点阵或整数倍字号，预览与屏幕字形一致。</p>` : ""}${["text", "phone"].includes(i.type) ? `<label><input type="checkbox" data-prop="bold" ${i.bold ? "checked" : ""}> 粗体</label>` : ""}${i.type === "rect" ? `<label><input type="checkbox" data-prop="fill" ${i.fill ? "checked" : ""}> 实心</label>` : ""}${
         i.type === "clock"
           ? `<label>显示<select data-prop="format">${Object.entries({
               time: "时间",
@@ -321,6 +324,23 @@ function drawProps() {
           drawProps();
         }),
     );
+  if (i?.type === "phone") {
+    const region=$<HTMLSelectElement>("phone-region");
+    const local=$<HTMLInputElement>("phone-local");
+    const update=() => {
+      try {
+        i.text=composePhone(region.value as typeof phoneParts.country,local.value);
+        local.setCustomValidity("");
+        changed();
+      } catch(error) {
+        const message=error instanceof Error ? error.message : String(error);
+        local.setCustomValidity(message);local.reportValidity();
+        return;
+      }
+      drawProps();
+    };
+    region.onchange=update;local.onchange=update;
+  }
   if (i?.type === "image") $("edit-image").onclick = () => void run(async () => {
     const c=card()!;
     const result=await editImage({src:i.src,width:i.w,height:i.h,allowGray:!c.items.some(x=>x.type==="clock")});
@@ -650,6 +670,8 @@ paper.onpointercancel = () => {
 };
 $("save").onclick = () => {
   finishFieldEdit();
+  const phoneInput=document.querySelector<HTMLInputElement>("#phone-local");
+  if(phoneInput && !phoneInput.reportValidity()) return;
   const invalid = document.querySelector<HTMLInputElement>("#settings input:invalid, #card-settings input:invalid");
   if (invalid) { showView(invalid.closest("#card-settings") ? "pages-view" : "settings-view"); invalid.reportValidity(); return; }
   void run(async () => {

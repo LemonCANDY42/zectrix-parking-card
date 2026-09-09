@@ -13,6 +13,7 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "libphonenumber-js": "1.13.12",
     "qrcode": "1.5.4"
   },
   "devDependencies": {
