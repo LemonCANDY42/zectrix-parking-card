@@ -332,6 +332,10 @@ static void draw_management() {
       std::vector<uint8_t>(canvas.data(), canvas.data() + canvas.size()), false,
       false, false);
 }
+static void restore_management_surface() {
+  if (lifecycle.state == note4::State::Menu) draw_menu();
+  else draw_management();
+}
 // Temporarily close admission before changing radios. No in-flight RPC or
 // staged BLE upload may lose its transport during a device-side switch.
 static bool pause_admission() {
@@ -589,6 +593,7 @@ static std::string handle(const std::string &body, bool) {
   if (!management_open())
     return fail("management_closed");
   if (op == "claim.begin") {
+    if (enable_confirm || reset_confirm) return fail("busy");
     if (str(payload, "code") != access_code || access_code.empty())
       return fail("invalid_access_code");
     if (!claim_id.empty() && millis() < claim_expiry)
@@ -612,7 +617,7 @@ static std::string handle(const std::string &body, bool) {
       cJSON_AddStringToObject(data.get(), "token", admin_token.c_str());
       claim_id.clear();
       claim_approved = false;
-      draw_management();
+      restore_management_surface();
     }
     return reply(r, std::move(data));
   }
@@ -729,7 +734,7 @@ static void button(int key, note4::Gesture gesture) {
       render_text({"Client approved", "Return to the app or browser"});
     } else if (key != 2) {
       claim_id.clear();
-      draw_management();
+      restore_management_surface();
     }
     return;
   }
@@ -745,7 +750,7 @@ static void button(int key, note4::Gesture gesture) {
   }
   if (reset_confirm) {
     if (key == 2 && gesture == note4::Gesture::LongPress) {
-      if (!close_management()) { render_text({"Transfer in progress", "Hold OK for menu"}); return; }
+      if (!close_management()) { reset_confirm = false; render_text({"Transfer in progress", "Hold OK for menu"}); return; }
       std::string error;
       if (store.reset(error)) {
         ble_forget();
@@ -1071,7 +1076,7 @@ void run() {
     if (!claim_id.empty() && now > claim_expiry) {
       claim_id.clear();
       claim_approved = false;
-      draw_management();
+      restore_management_surface();
     }
     if (now - power_checked >= 5000) {
       auto power = board.ReadPowerSnapshot().charge;
@@ -1106,7 +1111,7 @@ void run() {
         force_full = false;
       }
     }
-    if (lifecycle.state == note4::State::Menu &&
+    if (lifecycle.state == note4::State::Menu && claim_id.empty() &&
         now - lifecycle.last_activity_ms >= 30000) {
       reset_confirm = enable_confirm = false;
       close_pending = true;
