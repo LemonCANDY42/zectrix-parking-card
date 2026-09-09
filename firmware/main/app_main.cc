@@ -12,7 +12,7 @@
 #include "network_profiles.h"
 #include "nvs.h"
 #include "nvs_flash.h"
-#include "qrcode.h"
+#include "access_screen.h"
 #include "rtc_pcf8563.h"
 #include "zectrix_board.h"
 #include "zectrix_board_config.h"
@@ -246,20 +246,6 @@ static void draw_menu() {
   }
   render_text(lines);
 }
-static void draw_access_qr(esp_qrcode_handle_t qr) {
-  auto &canvas = *canvas_buffer;
-  const int size = esp_qrcode_get_size(qr);
-  const int scale = 116 / (size + 8);
-  if (scale < 2)
-    return;
-  const int left = 268 + (116 - (size + 8) * scale) / 2;
-  canvas.FillRect(268, 158, 116, 116, false);
-  for (int y = 0; y < size; ++y)
-    for (int x = 0; x < size; ++x)
-      if (esp_qrcode_get_module(qr, x, y))
-        canvas.FillRect(left + (x + 4) * scale, 158 + (y + 4) * scale, scale,
-                        scale, true);
-}
 static void draw_management() {
   auto net = network_status();
   shown_network = dump(net.get());
@@ -272,6 +258,16 @@ static void draw_management() {
                             : mode == "mobile" ? "Mobile Wi-Fi / U60 Pro"
                             : mode == "home"   ? "Home Wi-Fi / Xiaomi"
                                                : "Bluetooth management";
+  const auto address = str(net.get(), "address");
+  if (mode == "hotspot" && !address.empty()) {
+    draw_hotspot_access(canvas, str(net.get(), "ssid"), ap_password,
+                        "http://" + address, access_code,
+                        passkey.load() ? std::to_string(passkey.load()) : "",
+                        lifecycle.powered_management);
+    present_frame(std::vector<uint8_t>(canvas.data(), canvas.data() + canvas.size()),
+                  false, false, false);
+    return;
+  }
   canvas.Text(16, 62, title.c_str());
   canvas.Text(16, 86,
               (mode == "off" ? "Wi-Fi available from menu" : "Status: " + state)
@@ -280,14 +276,10 @@ static void draw_management() {
   if (name.size() > 38)
     name = name.substr(0, 35) + "...";
   canvas.Text(16, 110, name.c_str());
-  const auto address = str(net.get(), "address");
   if (!address.empty()) {
     const auto url = "http://" + address;
     canvas.Text(16, 134, url.c_str());
-    auto config = ESP_QRCODE_CONFIG_DEFAULT();
-    config.display_func = draw_access_qr;
-    config.max_qrcode_version = 3;
-    esp_qrcode_generate(&config, url.c_str());
+    draw_access_qr(canvas, url, 268, 158, 116);
   } else if (state == "failed")
     canvas.Text(16, 134, "Hold OK: choose hotspot");
   canvas.Text(16, 160, ("Access code: " + access_code).c_str());

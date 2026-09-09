@@ -4,7 +4,7 @@ The device menu owns network selection. The same authenticated Web/RPC service i
 
 | Device menu | Radio mode | Access path |
 |---|---|---|
-| Device hotspot | AP only | Join NOTE4-Manager using the on-screen device password, then open http://192.168.4.1 |
+| Device hotspot | AP only | Scan the left Wi-Fi QR and confirm joining NOTE4-Manager, then scan the right management URL QR (or enter the shown password/address manually) |
 | Mobile Wi-Fi (U60 Pro) | Station only | Join the same U60 network; use the DHCP address shown by NOTE4 |
 | Home Wi-Fi (Xiaomi) | Station only | Join the same home LAN; use the DHCP address shown by NOTE4 |
 
@@ -12,7 +12,7 @@ The entry is **Wi-Fi + Web management** in the main device menu. UP/DOWN selects
 
 ## Configure once
 
-1. Open device hotspot or Bluetooth management and complete normal device authorization.
+1. Open device hotspot: scan **1. Join Wi-Fi**, confirm the network connection, then scan **2. Open manager**. Complete normal device authorization using the displayed access code. Bluetooth management is also available.
 2. In the shared editor, expand **设备与网络**, select **管理两组 Wi-Fi**.
 3. Select the mobile or home profile and enter its SSID/password. An empty password preserves the existing password only when the SSID is unchanged. Explicitly select the open-network checkbox for a network without a password.
 4. Save. The current management session is not disconnected. Return to the device menu and select the intended mode to apply it.
@@ -38,3 +38,7 @@ Router NFC one-touch joining and a NOTE4 NFC URL shortcut are not implemented by
 Host tests cover join/recovery bounds, DHCP timeout, allowed HTTP Host names, profile isolation/redaction, secret-preserving updates, persistence serialization and revision conflicts. The shared editor was checked with a localhost fixture at a 390×844 viewport. This fixture is not device authentication or radio acceptance. AP discovery, both routers, DHCP, mDNS, real QR scanning, reconnects and all management transitions still require physical acceptance. The user has currently paused Mac Wi-Fi switching and iPhone device use.
 
 Dependencies: Espressif mDNS 1.9.1 and QR code 0.1.0~2, resolved and hashed in firmware/dependencies.lock. See the official [mDNS component](https://components.espressif.com/components/espressif/mdns/versions/1.9.1) and [QR component](https://components.espressif.com/components/espressif/qrcode/versions/0.1.0~2).
+
+## Hotspot dual QR display
+
+The hotspot screen presents two numbered QR codes with four-module quiet zones in 132 px boxes. The left code follows the [ZXing Wi-Fi format](https://github.com/zxing/zxing/wiki/Barcode-Contents#wi-fi-network-config-android-ios-11) and includes the device hotspot SSID/password with field escaping; the right code is only the management HTTP URL. Password, address and access code remain readable as a manual fallback. Scanning the URL does not bypass authorization. The pinned QR encoder is called directly because the Espressif convenience wrapper logs payload text. No QR payload is logged by the renderer. Mobile/home modes keep a single management URL QR.
