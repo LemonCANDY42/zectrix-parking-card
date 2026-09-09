@@ -1,3 +1,4 @@
+import {phoneLayout} from "./phone-layout";
 import { qrPayload } from "./model";
 import QRCode from "qrcode";
 import type { Card, Item } from "./model";
@@ -96,7 +97,19 @@ export async function render(
     ctx.clip();
     ctx.fillStyle = "#000";
     ctx.strokeStyle = "#000";
-    if (i.type === "text" || i.type === "phone") {
+    if (i.type === "phone") {
+      const layout=phoneLayout(i,(text,metrics)=>{
+        ctx.font=`400 ${metrics.size}px "${metrics.family}"`;
+        return ctx.measureText(text).width;
+      });
+      ctx.font=`400 ${layout.metrics.size}px "${layout.metrics.family}"`;
+      ctx.textBaseline="alphabetic";
+      layout.lines.forEach((line,index)=>{
+        const y=i.y+layout.metrics.baseline+index*layout.lineHeight;
+        ctx.fillText(line,i.x,y);
+        if(i.bold)ctx.fillText(line,i.x+1,y);
+      });
+    } else if (i.type === "text") {
       const metrics = fontMetrics(i), size = metrics.size;
       ctx.font = `400 ${size}px "${metrics.family}"`;
       ctx.textBaseline = "alphabetic";

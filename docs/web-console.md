@@ -33,3 +33,5 @@ DOWN hold is fixed to the device quick-status overlay; its legacy schema field i
 ## Phone country calling codes
 
 The phone component offers a country/region selector and local-number input. Existing numbers remain unchanged until edited; manual mode supports legacy text and non-geographic numbers. Selecting a region uses pinned libphonenumber-js minimal metadata to normalize national prefixes, avoid duplicate calling codes and check possible length. This is not ownership or service validation. Only the composed display text is stored; linked `tel:` QR payloads continue deriving from it. No protocol fields were added.
+
+Phone rasterization now reduces the requested font size in native integer steps until every line fits the item bounds, including bold overhang. Explicit line breaks remain supported. If even the smallest native size cannot fit, preview/save reports an error rather than truncating the number. On device read, older phone frame caches are compared with the current renderer; a difference enables Save without writing automatically. Saving regenerates the frame while preserving phone text and linked QR payloads.

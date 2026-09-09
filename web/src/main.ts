@@ -208,6 +208,15 @@ async function read() {
   validate(incoming);
   state = incoming;
   dirty = false;
+  // Frame bytes are a derived cache. Offer Save when an older phone raster
+  // differs from the complete layout, without writing to the device on read.
+  for (const c of state.cards.filter(c=>c.items.some(i=>i.type==="phone"))) {
+    try {
+      if(toBase64((await render(c,false)).bytes)!==c.frame) dirty=true;
+    } catch(error) {
+      toast(error instanceof Error ? error.message : String(error));
+    }
+  }
   selected = "";
   draw();
   showStatus(await request<DeviceStatus>("status"));
@@ -274,7 +283,7 @@ function draw() {
 function drawProps() {
   const i = item();
   const phoneParts = splitPhone(i?.text ?? "");
-  const phoneControls = i?.type === "phone" ? `<label>国家／地区区号<select id="phone-region"><option value="" ${!phoneParts.country ? "selected" : ""}>不添加区号 / 手动输入完整号码</option>${phoneRegions.map(r => `<option value="${r.country}" ${phoneParts.country===r.country ? "selected" : ""}>${esc(r.name)} +${r.code}</option>`).join("")}</select></label><label>${phoneParts.country ? "本地手机号" : "手机号"}<input id="phone-local" type="tel" autocomplete="off" value="${esc(phoneParts.local)}" placeholder="输入手机号"></label><p class="hint">选择区号后自动组合完整号码，绑定的拨号二维码同步更新。已有号码不会自动补区号。</p>` : "";
+  const phoneControls = i?.type === "phone" ? `<label>国家／地区区号<select id="phone-region"><option value="" ${!phoneParts.country ? "selected" : ""}>不添加区号 / 手动输入完整号码</option>${phoneRegions.map(r => `<option value="${r.country}" ${phoneParts.country===r.country ? "selected" : ""}>${esc(r.name)} +${r.code}</option>`).join("")}</select></label><label>${phoneParts.country ? "本地手机号" : "手机号"}<input id="phone-local" type="tel" autocomplete="off" value="${esc(phoneParts.local)}" placeholder="输入手机号"></label><p class="hint">选择区号后自动组合完整号码，绑定的拨号二维码同步更新。号码会按文本框自动缩小以完整显示；已有号码不会自动补区号。</p>` : "";
   const phones = card()?.items.filter(candidate => candidate.type === "phone") ?? [];
   const qrControls = i?.type === "qr" ? `<label>二维码内容来源<select id="qr-source"><option value="text" ${!i.phoneId ? "selected" : ""}>自定义文本 / 链接</option><option value="phone" ${i.phoneId ? "selected" : ""} ${!phones.length ? "disabled" : ""}>绑定手机号</option></select></label>${i.phoneId ? `<label>绑定哪个手机号<select id="qr-phone">${phones.map((phone,index) => `<option value="${esc(phone.id)}" ${phone.id === i.phoneId ? "selected" : ""}>手机号 ${index+1} · ${esc(phone.text?.replace(/\s+/g," ") || "未填写")}</option>`).join("")}</select></label><p class="hint">扫码可拨打所选号码。修改号码组件，二维码会自动更新；删除号码组件也会删除此二维码。</p>` : `<label>扫码显示的文本或链接<textarea data-prop="text" rows="4" placeholder="输入说明文字或完整网址">${esc(i.text)}</textarea></label><p class="hint">${phones.length ? "需要扫码拨号？将内容来源改为“绑定手机号”。" : "需要扫码拨号？先添加并填写一个“手机号”组件，再在这里绑定。"}</p>`}` : "";
   $("props").innerHTML = !i
