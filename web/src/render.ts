@@ -101,8 +101,8 @@ export async function render(
     ctx.strokeStyle = "#000";
     if (i.type === "phone") {
       const layout=phoneLayout(i,(text,metrics)=>{
-        ctx.font=`400 ${metrics.size}px "${metrics.family}"`;
-        return ctx.measureText(text).width;
+        ctx.font=`400 ${metrics.base}px "${metrics.family}"`;
+        return Math.ceil(ctx.measureText(text).width*metrics.scale);
       });
       phoneSizes[i.id]=layout.metrics.size;
       if(!layout.fits) {
@@ -110,12 +110,24 @@ export async function render(
         if(!previewClock) throw Error(message);
         warnings.push(message);
       }
-      ctx.font=`400 ${layout.metrics.size}px "${layout.metrics.family}"`;
-      ctx.textBaseline="alphabetic";
+      const native=fontMetrics({...i,fontSize:layout.metrics.base});
+      const glyphs=document.createElement("canvas");
+      const ink=glyphs.getContext("2d")!;
       layout.lines.forEach((line,index)=>{
-        const y=i.y+layout.metrics.baseline+index*layout.lineHeight;
-        ctx.fillText(line,i.x,y);
-        if(i.bold)ctx.fillText(line,i.x+1,y);
+        if(!line)return;
+        ctx.font=`400 ${native.size}px "${native.family}"`;
+        glyphs.width=Math.max(1,Math.ceil(ctx.measureText(line).width));glyphs.height=native.size;
+        ink.font=`400 ${native.size}px "${native.family}"`;ink.textBaseline="alphabetic";
+        ink.fillStyle="#000";ink.fillText(line,0,native.baseline);
+        // Threshold native coverage, then nearest-neighbor resize. Intermediate
+        // sizes remain binary even on gray cards; browser smoothing is bypassed.
+        const pixels=ink.getImageData(0,0,glyphs.width,glyphs.height);
+        for(let p=0;p<pixels.data.length;p+=4) pixels.data[p+3]=pixels.data[p+3]>=128?255:0;
+        ink.putImageData(pixels,0,0);
+        const width=Math.ceil(glyphs.width*layout.metrics.scale);
+        const y=i.y+index*layout.lineHeight;
+        ctx.drawImage(glyphs,i.x,y,width,layout.metrics.size);
+        if(i.bold)ctx.drawImage(glyphs,i.x+1,y,width,layout.metrics.size);
       });
     } else if (i.type === "text") {
       const metrics = fontMetrics(i), size = metrics.size;

@@ -1,13 +1,13 @@
 import type {Item} from "./model";
-import {fontMetrics} from "./fonts";
-type Metrics = ReturnType<typeof fontMetrics>;
+import {phoneFontMetrics} from "./fonts";
+type Metrics = ReturnType<typeof phoneFontMetrics>;
 
-// Keep native pixel-font scales. Never drop the wrapped tail of a phone number.
+// Try each integer pixel size. Never drop the wrapped tail of a phone number.
 export function phoneLayout(item: Item, measure:(text:string,metrics:Metrics)=>number) {
-  const requested=fontMetrics(item);
+  const requested=phoneFontMetrics(item);
   const width=item.w-(item.bold?1:0);
-  for(let scale=requested.scale;scale>=1;scale--) {
-    const metrics=fontMetrics({...item,fontSize:requested.base*scale});
+  for(let size=requested.size;size>=8;size--) {
+    const metrics=phoneFontMetrics({...item,fontSize:size});
     const lineHeight=Math.ceil(metrics.size*1.2);
     const lines:string[]=[];
     let fits=true;

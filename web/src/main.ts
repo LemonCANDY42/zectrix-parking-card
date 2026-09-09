@@ -4,7 +4,7 @@ import {curatedCard,curatedNames} from "./curated-cards";
 import {powerMarkup,updatePowerView,setPowerConnection} from "./power-ui";
 import {parsePowerHistory,chargeNames,type PowerHistory} from "./power";
 import "./style.css";
-import { fontNames, fontMetrics, fontSizes } from "./fonts";
+import { fontNames, fontMetrics, phoneFontMetrics, fontSizes } from "./fonts";
 import { minuteText, parseDailyTimes, refreshSummary } from "./refresh";
 import { profilePayload, networkModes, networkStates, networkErrors, type NetworkProfiles, type ProfileName } from "./network";
 import {
@@ -290,7 +290,7 @@ function drawProps() {
   const qrControls = i?.type === "qr" ? `<label>二维码内容来源<select id="qr-source"><option value="text" ${!i.phoneId ? "selected" : ""}>自定义文本 / 链接</option><option value="phone" ${i.phoneId ? "selected" : ""} ${!phones.length ? "disabled" : ""}>绑定手机号</option></select></label>${i.phoneId ? `<label>绑定哪个手机号<select id="qr-phone">${phones.map((phone,index) => `<option value="${esc(phone.id)}" ${phone.id === i.phoneId ? "selected" : ""}>手机号 ${index+1} · ${esc(phone.text?.replace(/\s+/g," ") || "未填写")}</option>`).join("")}</select></label><p class="hint">扫码可拨打所选号码。修改号码组件，二维码会自动更新；删除号码组件也会删除此二维码。</p>` : `<label>扫码显示的文本或链接<textarea data-prop="text" rows="4" placeholder="输入说明文字或完整网址">${esc(i.text)}</textarea></label><p class="hint">${phones.length ? "需要扫码拨号？将内容来源改为“绑定手机号”。" : "需要扫码拨号？先添加并填写一个“手机号”组件，再在这里绑定。"}</p>`}` : "";
   $("props").innerHTML = !i
     ? '<p class="hint">点击画布中的组件以编辑</p>'
-    : `<div class="section-title">${names[i.type]}<button id="remove-item">删除</button></div>${qrControls}${i.type === "image" ? `<button id="edit-image" type="button">裁切与风格化 · 更换图片</button><p class="hint">在本地处理图片，再应用到此组件。</p>` : ""}${phoneControls}${i.type === "phone" ? `<label>号码字号模式<select data-prop="autoFit"><option value="true" ${i.autoFit!==false?"selected":""}>自动适配文本框</option><option value="false" ${i.autoFit===false?"selected":""}>手动字号</option></select></label><p class="hint" id="phone-size-status"></p><p class="hint">调整字号会切换到手动模式；空间不足时提示调整文本框，不再自动缩小。</p>` : ""}${i.type === "text" ? `<label>内容<textarea data-prop="text" rows="4">${esc(i.text)}</textarea></label>` : ""}<div class="grid">${(["x", "y", "w", "h"] as const).map((k) => `<label>${{ x: "左边距", y: "上边距", w: "宽度", h: "高度" }[k]}<input type="number" data-prop="${k}" value="${i[k]}" min="${k === "x" || k === "y" ? 0 : 1}" max="400"></label>`).join("")}</div>${["text", "phone", "clock"].includes(i.type) ? `<label>字体<select data-prop="font">${Object.entries(fontNames).map(([value,label])=>`<option value="${value}" ${(i.font??"unifont")===value?"selected":""}>${label}</option>`).join("")}</select></label><label>字号<select data-prop="fontSize">${fontSizes(i.font).map(size=>`<option value="${size}" ${fontMetrics(i).size===size?"selected":""}>${size} px</option>`).join("")}</select></label><p class="hint">使用原生点阵或整数倍字号，预览与屏幕字形一致。</p>` : ""}${["text", "phone"].includes(i.type) ? `<label><input type="checkbox" data-prop="bold" ${i.bold ? "checked" : ""}> 粗体</label>` : ""}${i.type === "rect" ? `<label><input type="checkbox" data-prop="fill" ${i.fill ? "checked" : ""}> 实心</label>` : ""}${
+    : `<div class="section-title">${names[i.type]}<button id="remove-item">删除</button></div>${qrControls}${i.type === "image" ? `<button id="edit-image" type="button">裁切与风格化 · 更换图片</button><p class="hint">在本地处理图片，再应用到此组件。</p>` : ""}${phoneControls}${i.type === "phone" ? `<label>号码字号模式<select data-prop="autoFit"><option value="true" ${i.autoFit!==false?"selected":""}>自动适配文本框</option><option value="false" ${i.autoFit===false?"selected":""}>手动字号</option></select></label><p class="hint" id="phone-size-status"></p><p class="hint">调整字号会切换到手动模式；空间不足时提示调整文本框，不再自动缩小。</p>` : ""}${i.type === "text" ? `<label>内容<textarea data-prop="text" rows="4">${esc(i.text)}</textarea></label>` : ""}<div class="grid">${(["x", "y", "w", "h"] as const).map((k) => `<label>${{ x: "左边距", y: "上边距", w: "宽度", h: "高度" }[k]}<input type="number" data-prop="${k}" value="${i[k]}" min="${k === "x" || k === "y" ? 0 : 1}" max="400"></label>`).join("")}</div>${["text", "phone", "clock"].includes(i.type) ? `<label>字体<select data-prop="font">${Object.entries(fontNames).map(([value,label])=>`<option value="${value}" ${(i.font??"unifont")===value?"selected":""}>${label}</option>`).join("")}</select></label>${i.type === "phone" ? `<label>字号（px）<input type="number" data-prop="fontSize" min="8" max="100" step="1" value="${phoneFontMetrics(i).size}"></label><p class="hint">支持 8–100 px，每次调整 1 px。可试 20、24、28 px；像素缩放保持黑白边缘清晰。</p>` : `<label>字号<select data-prop="fontSize">${fontSizes(i.font).map(size=>`<option value="${size}" ${fontMetrics(i).size===size?"selected":""}>${size} px</option>`).join("")}</select></label><p class="hint">使用原生点阵或整数倍字号，预览与屏幕字形一致。</p>`}` : ""}${["text", "phone"].includes(i.type) ? `<label><input type="checkbox" data-prop="bold" ${i.bold ? "checked" : ""}> 粗体</label>` : ""}${i.type === "rect" ? `<label><input type="checkbox" data-prop="fill" ${i.fill ? "checked" : ""}> 实心</label>` : ""}${
         i.type === "clock"
           ? `<label>显示<select data-prop="format">${Object.entries({
               time: "时间",
@@ -326,7 +326,7 @@ function drawProps() {
                 : el.value;
           Object.assign(target, { [key]: key === "fontSize" ? Number(value) : key === "autoFit" ? value === "true" : value });
           if (target.type === "phone" && key === "fontSize") target.autoFit=false;
-          if (key === "font") target.fontSize = fontMetrics(target).size;
+          if (key === "font") target.fontSize = target.type === "phone" ? phoneFontMetrics(target).size : fontMetrics(target).size;
           if (key === "format" && !["time","datetime"].includes(String(value))) delete target.clockStyle;
           target.w = Math.max(1, Math.min(400, target.w));
           target.h = Math.max(1, Math.min(300, target.h));
@@ -684,8 +684,8 @@ $("save").onclick = () => {
   finishFieldEdit();
   const phoneInput=document.querySelector<HTMLInputElement>("#phone-local");
   if(phoneInput && !phoneInput.reportValidity()) return;
-  const invalid = document.querySelector<HTMLInputElement>("#settings input:invalid, #card-settings input:invalid");
-  if (invalid) { showView(invalid.closest("#card-settings") ? "pages-view" : "settings-view"); invalid.reportValidity(); return; }
+  const invalid = document.querySelector<HTMLInputElement>("#settings input:invalid, #card-settings input:invalid, #props input:invalid");
+  if (invalid) { showView(invalid.closest("#card-settings, #props") ? "pages-view" : "settings-view"); invalid.reportValidity(); return; }
   void run(async () => {
     const version = editVersion,
       draft = structuredClone(state);

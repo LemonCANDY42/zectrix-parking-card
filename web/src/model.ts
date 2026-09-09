@@ -215,7 +215,7 @@ export function dualPhoneParkingCard(): Card {
   ];
   for (const [index, number] of ["13800000000", "13900000000"].entries()) {
     const left = index * 200;
-    const phone: Item = { id: uuid(), type: "phone", x: left + 14, y: 59, w: 180, h: 32, text: number, fontSize: 32, bold: true };
+    const phone: Item = { id: uuid(), type: "phone", x: left + 14, y: 59, w: 184, h: 32, text: number, fontSize: 24, bold: true };
     c.items.push(phone,
       { id: uuid(), type: "qr", x: left + 23, y: 94, w: 154, h: 154, phoneId: phone.id },
       { id: uuid(), type: "text", x: left + 50, y: 258, w: 120, h: 22, text: "扫码拨打电话", fontSize: 16 });
