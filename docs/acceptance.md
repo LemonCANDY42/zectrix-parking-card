@@ -36,7 +36,7 @@ Current installed image hashes:
 ```text
 8ee36423702f2438e4494d4b01345118ec25e7cdf3746d42aa31a8c064e0109d  bootloader.bin
 37d280933d6cbbe68b669cff7594c189d79797074a617a4e463e322c414ae766  partition-table.bin
-8d85071cb2a41601e4e89c132f486c3cef4d02bb824b4e04ec9329bb3b984d65  note4_manager.bin
+1662d333b27467f943411e55baff8af57180df93f1f6703d2159b73908c0f5ee  note4_manager.bin
 ```
 
 ## Three-mode networking follow-up
@@ -56,3 +56,5 @@ The user confirmed the dual-code page displays normally and the phone can join t
 The diagnostic HTTP-error build (source 1ca789f) was installed with segment verification, preserving NVS. The phone reproduction result is pending.
 
 The phone reproduction confirmed HTTP 403. The original handler has two possible rejection branches, so the exact branch is not yet established. A follow-up adds canonical device-IP redirects for foreign-host page requests, normalizes default-port/DNS-case comparison, and returns host/origin diagnostics when rejecting RPC. Native cases cover accepted default ports and rejected foreign/null origins; six transport cases pass. This remains a candidate fix until phone authorization succeeds.
+
+The origin follow-up (source 32fccc8) was installed with segment verification, preserving NVS; phone retest is pending.
