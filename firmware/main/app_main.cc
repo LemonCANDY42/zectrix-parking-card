@@ -1141,8 +1141,10 @@ void run() {
         sampled[i] = level;
         changed[i] = now;
       }
-      if (now - changed[i] >= 40)
+      if (now - changed[i] >= 40) {
+        if(stable[i] && !sampled[i]) power_led_dismiss_full();
         stable[i] = sampled[i];
+      }
       const bool immediate = lifecycle.state == note4::State::Menu ||
                              lifecycle.state == note4::State::Management;
       const auto gesture=trackers[i].update(!stable[i],now,immediate);
