@@ -225,7 +225,7 @@ static void render_text(const std::vector<std::string> &lines, bool main_menu = 
   canvas.Line(16, 51, 384, 51);
   int y = main_menu ? 60 : 66;
   for (const auto &line : lines) {
-    ui_text(canvas, 16, y, line.c_str(), main_menu ? 2 : 1, main_menu ? UiFont::Menu : UiFont::Body);
+    ui_text(canvas, 16, y, line.c_str());
     y += main_menu ? 29 : 24;
     if (y > 280)
       break;

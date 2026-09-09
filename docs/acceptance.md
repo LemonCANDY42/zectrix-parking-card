@@ -78,3 +78,7 @@ The follow-up at source d1c6564 was installed successfully after the user reconn
 ### 2026-09-09 UI font update — installed; physical appearance pending
 
 User selected the 24px Fusion Pixel root menu and 16px GNU Unifont dense screens. Production renderer previews confirm both language menus fit and hotspot text remains separate from both QR codes. Native core, Store, network-profile and new font/layout checks pass. ESP-IDF v5.5.1 build passes. Original backup and installed-device identity checks remain required for installation. Installed after the user connected USB: all three original backup copies, device identity and security state passed verification; all written segments passed verification. NVS was preserved. App SHA256: `2e178130b18c0ea19c9452967c971dcb02f16b4eb96ed1ecea6489912c8ab465`. Physical font appearance remains pending.
+
+### 2026-09-09 App refresh and lighter menu options
+
+The user requested the iPhone App be updated to the current shared editor and root-menu options be lighter than the heading. The 24px Fusion Pixel title is retained; menu entries now use native 16px GNU Unifont, with both language layouts checked. App version is 0.1.1 (2), with the rebuilt shared editor containing the existing dual-phone and refresh-management changes. Web tests (21), shared-editor build and native lifecycle/Store/network/font checks pass. Installation results are recorded after device verification.

@@ -14,9 +14,9 @@ int main() {
     canvas.Line(16,51,384,51);
     for (int i=0;i<8;++i) {
       const std::string line=std::string(i==0 ? "> " : "  ")+entries[i];
-      assert(ui_text_width(canvas,line,2,UiFont::Menu)<=368);
-      assert(60+i*29+24<=300);
-      ui_text(canvas,16,60+i*29,line.c_str(),2,UiFont::Menu);
+      assert(ui_text_width(canvas,line)<=368);
+      assert(60+i*29+16<=300);
+      ui_text(canvas,16,60+i*29,line.c_str());
     }
     std::ofstream out(chinese ? ".tmp/tests/menu-zh.pgm" : ".tmp/tests/menu-en.pgm",std::ios::binary);
     out<<"P5\n400 300\n255\n";

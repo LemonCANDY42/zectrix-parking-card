@@ -84,6 +84,6 @@ The device-side connection switches, hierarchy and persistent UI language are de
 
 ### Device UI typography
 
-The healthy root menu uses NOTE4 UI Menu (Fusion Pixel proportional Simplified Chinese 12px, integer scale 2). Both languages share a baseline, 24px cells and 29px row spacing; all eight entries fit the 400×300 panel. Submenus, management/access screens and diagnostics use NOTE4 UI Body (GNU Unifont native 16px; 32px headings). When storage is unhealthy the root menu uses the compact body layout to retain the ninth diagnostic line. Font changes do not change card/canvas typography.
+The healthy root menu uses NOTE4 UI Menu (Fusion Pixel proportional Simplified Chinese 12px, integer scale 2) for the 24px title only. Options use NOTE4 UI Body at native 16px for thinner strokes, with 29px row spacing; all eight entries fit the 400×300 panel in both languages. Submenus, management/access screens and diagnostics use NOTE4 UI Body (GNU Unifont native 16px; 32px headings). When storage is unhealthy the root menu uses the compact body layout to retain the ninth diagnostic line. Font changes do not change card/canvas typography.
 
 The generator verifies pinned font SHA256 values and bounds before writing both subsets. It includes printable ASCII and firmware labels, not arbitrary CJK SSIDs; unsupported characters render as `?`. `scripts/test-native.sh` checks both language menus, footer widths, fallback measurement and drawing bounds.
