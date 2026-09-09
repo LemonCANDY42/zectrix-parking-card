@@ -36,7 +36,7 @@ Current installed image hashes:
 ```text
 8ee36423702f2438e4494d4b01345118ec25e7cdf3746d42aa31a8c064e0109d  bootloader.bin
 37d280933d6cbbe68b669cff7594c189d79797074a617a4e463e322c414ae766  partition-table.bin
-ac8fce147f217632e4531c7139fe5f7c93c5c2be0f9dc87b169329f2ff096e0d  note4_manager.bin
+efaf8025a5a365071b5738367f0a35d881d16100305e39ce543974c156c0ac48  note4_manager.bin
 ```
 
 ## Three-mode networking follow-up
@@ -71,4 +71,6 @@ The user confirmed Home Wi-Fi (Xiaomi) configuration and LAN management worked. 
 
 The new implementation adds live radio controls, disabled-radio enable prompts, explicit menu parents, persistent Chinese/English UI language, and Bluetooth connection-state feedback. Switching or disabling a radio closes transfer admission and refuses active transfers. Wi-Fi does not automatically start BLE. Returning to the card/menu idle timeout still closes management.
 
-The production Chinese hotspot render was inspected and both example QR payloads decoded using Apple Vision. The production Web bundle was exercised with fake localhost state at desktop and 390×844: interval/quiet summaries, custom interval, invalid daily time blocking and corrected save, dual-phone creation/edit, duplicate/save/read. Saved documents retained independent phone links, a 15000-byte raster and prior refresh settings. Both template QRs decoded from the browser screenshot as separate tel: numbers. Twenty-one Web tests, native lifecycle/store/profile tests (including linked-phone validation), public-file verification, TypeScript/bundle build and the ESP-IDF firmware build passed. Physical control/language/phone checks for this follow-up await installation and retest.
+The production Chinese hotspot render was inspected and both example QR payloads decoded using Apple Vision. The production Web bundle was exercised with fake localhost state at desktop and 390×844: interval/quiet summaries, custom interval, invalid daily time blocking and corrected save, dual-phone creation/edit, duplicate/save/read. Saved documents retained independent phone links, a 15000-byte raster and prior refresh settings. Both template QRs decoded from the browser screenshot as separate tel: numbers. Twenty-one Web tests, native lifecycle/store/profile tests (including linked-phone validation), public-file verification, TypeScript/bundle build and the ESP-IDF firmware build passed. Physical control/language/phone checks for this follow-up await retest.
+
+The follow-up at source d1c6564 was installed successfully after the user reconnected/woke the device. The installer rechecked all three original backup copies, device identity and security state, then verified every written segment. Existing NVS was preserved. The current installed hashes above identify this image; successful installation is not yet physical menu/language/BLE acceptance.
