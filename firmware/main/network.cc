@@ -128,6 +128,17 @@ static esp_err_t page(httpd_req_t *req) {
   if (!management_open())
     return unavailable(req);
   headers(req);
+  char host[128] = {};
+  httpd_req_get_hdr_value_str(req, "Host", host, sizeof(host));
+  const auto address = network_address();
+  if (!note4::network_host_allowed(host, address)) {
+    if (address.empty())
+      return unavailable(req);
+    const auto location = "http://" + address + "/";
+    httpd_resp_set_status(req, "302 Found");
+    httpd_resp_set_hdr(req, "Location", location.c_str());
+    return httpd_resp_sendstr(req, "Open the device address");
+  }
   httpd_resp_set_type(req, "text/html; charset=utf-8");
   httpd_resp_set_hdr(req, "Content-Encoding", "gzip");
   return httpd_resp_send(req, (const char *)web_start, web_end - web_start);
@@ -146,12 +157,18 @@ static esp_err_t command(httpd_req_t *req) {
   char origin[192] = {}, host[128] = {};
   httpd_req_get_hdr_value_str(req, "Origin", origin, sizeof(origin));
   httpd_req_get_hdr_value_str(req, "Host", host, sizeof(host));
-  if (origin[0] && std::string(origin) != "http://" + std::string(host))
-    return httpd_resp_send_err(req, HTTPD_403_FORBIDDEN, "Origin rejected");
-  std::string hostname(host);
-  if (!note4::network_host_allowed(hostname, network_address()))
-    return httpd_resp_send_err(req, HTTPD_403_FORBIDDEN,
-                               "Use device IP address");
+  const auto rejected = note4::network_request_error(host, origin, network_address());
+  if (!rejected.empty()) {
+    Json detail(cJSON_CreateObject());
+    cJSON_AddStringToObject(detail.get(), "error", rejected.c_str());
+    cJSON_AddStringToObject(detail.get(), "host", host);
+    cJSON_AddStringToObject(detail.get(), "origin", origin);
+    const auto body = dump(detail.get());
+    headers(req);
+    httpd_resp_set_status(req, "403 Forbidden");
+    httpd_resp_set_type(req, "application/json");
+    return httpd_resp_send(req, body.data(), body.size());
+  }
   std::string body(req->content_len, '\0');
   size_t received = 0;
   if (!begin_transfer())

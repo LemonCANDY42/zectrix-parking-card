@@ -71,6 +71,13 @@ export async function request<T>(
       signal: AbortSignal.timeout(60000),
     });
     if (!response.ok) {
+      if (response.status === 403) {
+        const detail = await response.json().catch(() => null);
+        if (detail?.error === "host_rejected" || detail?.error === "origin_rejected") {
+          const reason = detail.error === "host_rejected" ? "页面地址被拒绝" : "请求来源被拒绝";
+          throw Error(`${reason}（地址：${String(detail.host ?? "")}；来源：${String(detail.origin ?? "无")}）。请重新扫描设备管理页二维码`);
+        }
+      }
       const errors: Record<number, string> = {
         400: "设备拒绝了请求格式，请刷新管理页后重试",
         403: "访问来源被拒绝，请在浏览器中打开设备屏幕上的地址后重试",

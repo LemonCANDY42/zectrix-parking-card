@@ -13,6 +13,10 @@ describe("HTTP authorization errors", () => {
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response("rejected", { status })));
     await expect(request("claim.begin", {code: "123456"})).rejects.toThrow(message);
   });
+  it("shows the rejected request metadata without calling it a dropped connection", async () => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(Response.json({error: "origin_rejected", host: "192.168.4.1", origin: "null"}, {status: 403})));
+    await expect(request("claim.begin", {code: "123456"})).rejects.toThrow("来源：null");
+  });
   it("passes a successful authorization request and preserves the matching response", async () => {
     vi.stubGlobal("fetch", vi.fn().mockImplementation(async (_url, options) => {
       const envelope = JSON.parse(options.body);

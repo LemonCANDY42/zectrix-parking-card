@@ -42,3 +42,7 @@ Dependencies: Espressif mDNS 1.9.1 and QR code 0.1.0~2, resolved and hashed in f
 ## Hotspot dual QR display
 
 The hotspot screen presents two numbered QR codes with four-module quiet zones in 132 px boxes. The left code follows the [ZXing Wi-Fi format](https://github.com/zxing/zxing/wiki/Barcode-Contents#wi-fi-network-config-android-ios-11) and includes the device hotspot SSID/password with field escaping; the right code is only the management HTTP URL. Password, address and access code remain readable as a manual fallback. Scanning the URL does not bypass authorization. The pinned QR encoder is called directly because the Espressif convenience wrapper logs payload text. No QR payload is logged by the renderer. Mobile/home modes keep a single management URL QR.
+
+## Browser origin handling
+
+Pages requested under captive-portal or other unrecognized hostnames redirect to the current device IP before loading the editor. RPC still requires an allowed device Host and a matching HTTP Origin when supplied; default port 80 and hostname case are normalized. Opaque/null origins and foreign sites remain rejected. HTTP 403 responses identify the host/origin rejection and include only the request host/origin for troubleshooting; no access code, token or request body is returned.

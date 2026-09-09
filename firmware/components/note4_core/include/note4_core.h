@@ -54,6 +54,8 @@ private:
   uint64_t pressed_ = 0, released_ = 0;
 };
 bool network_host_allowed(std::string host, const std::string &address);
+std::string network_request_error(const std::string &host, const std::string &origin,
+                                  const std::string &address);
 // One bounded join/recovery attempt: three association tries, at most 30
 // seconds.
 class NetworkJoin {

@@ -69,6 +69,14 @@ int main() {
   assert(dirty.x == 392 && dirty.y == 299 && dirty.width == 8 &&
          dirty.height == 1);
   assert(dirty_rect({}, after).width == 400);
+  assert(network_request_error("192.168.4.1:80", "http://192.168.4.1", "192.168.4.1").empty());
+  assert(network_request_error("NOTE4.LOCAL", "http://note4.local:80", "192.168.4.1").empty());
+  assert(network_request_error("192.168.4.1", "", "192.168.4.1").empty());
+  assert(network_request_error("192.168.4.1", "null", "192.168.4.1") == "origin_rejected");
+  assert(network_request_error("192.168.4.1", "http://evil.example", "192.168.4.1") == "origin_rejected");
+  assert(network_request_error("192.168.4.1", "http://192.168.4.1:8080", "192.168.4.1") == "origin_rejected");
+  assert(network_request_error("192.168.4.1", "http://192.168.4.1.evil.example", "192.168.4.1") == "origin_rejected");
+  assert(network_request_error("captive.apple.com", "http://captive.apple.com", "192.168.4.1") == "host_rejected");
   NetworkJoin join;
   join.start(1000);
   assert(join.poll(1000) && join.attempts == 1);

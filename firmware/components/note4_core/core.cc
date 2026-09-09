@@ -102,13 +102,31 @@ Gesture ButtonTracker::update(bool down, uint64_t now, bool immediate_click) {
   }
   return Gesture::None;
 }
-bool network_host_allowed(std::string host, const std::string &address) {
+static std::string normalized_authority(std::string host) {
   for (auto &c : host)
     if (c >= 'A' && c <= 'Z')
       c += 'a' - 'A';
   if (host.size() > 3 && host.compare(host.size() - 3, 3, ":80") == 0)
     host.resize(host.size() - 3);
+  return host;
+}
+bool network_host_allowed(std::string host, const std::string &address) {
+  host = normalized_authority(host);
   return !address.empty() && (host == address || host == "note4.local");
+}
+std::string network_request_error(const std::string &host,
+                                  const std::string &origin,
+                                  const std::string &address) {
+  if (!network_host_allowed(host, address))
+    return "host_rejected";
+  if (origin.empty())
+    return {};
+  // Compare serialized HTTP origins with default ports and DNS case normalized.
+  // Opaque/null origins and foreign sites remain rejected.
+  if (origin.compare(0, 7, "http://") != 0 ||
+      normalized_authority(origin.substr(7)) != normalized_authority(host))
+    return "origin_rejected";
+  return {};
 }
 void NetworkJoin::start(uint64_t now) {
   ready = failed = false;
