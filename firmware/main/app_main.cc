@@ -237,6 +237,9 @@ static bool present_frame(std::vector<uint8_t> frame, bool gray, bool force,
       displayed_revision = number(store.state(), "revision");
     return true;
   }
+  ESP_LOGI(tag, "display begin surface=%s gray=%d bytes=%u force=%d",
+           status_surface ? "status" : card_surface ? "card" : "ui", gray,
+           unsigned(frame.size()), force);
   const auto prior = lifecycle.state;
   lifecycle.state = note4::State::Refreshing;
   const auto start = millis();
@@ -548,6 +551,7 @@ static std::string estimate_label(const PowerEstimate &estimate, bool charging) 
 }
 static void hide_status_overlay() {
   if(!status_until) return;
+  ESP_LOGI(tag, "status hide background=%u", unsigned(status_background.size()));
   auto frame=std::move(status_background);
   const bool card=status_background_card;
   status_until=0;
@@ -559,6 +563,7 @@ static void hide_status_overlay() {
 static void show_status_overlay(bool woke=false, bool idle=false) {
   if(lifecycle.state!=note4::State::Display) return;
   if(status_until) {hide_status_overlay();return;}
+  ESP_LOGI(tag, "status show woke=%d idle=%d background=%u", woke, idle, unsigned(last_frame.size()));
   poll_power();
   auto frame=last_frame;
   if(frame.empty()) {
@@ -1237,6 +1242,7 @@ void run() {
                              lifecycle.state == note4::State::Management;
       const auto gesture=trackers[i].update(!stable[i],now,immediate);
       if(gesture!=note4::Gesture::None) sampling_wake=false;
+      if(gesture!=note4::Gesture::None) ESP_LOGI(tag, "button key=%u gesture=%d", unsigned(i), int(gesture));
       button(i,gesture);
       if(gesture!=note4::Gesture::None) powered_idle=false;
     }
