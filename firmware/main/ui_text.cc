@@ -28,26 +28,32 @@ static uint32_t next(const unsigned char *&p) {
   while (count--) { if ((*p & 0xc0) != 0x80) return '?'; code = (code << 6) | (*p++ & 63); }
   return code;
 }
-int ui_text_width(const ZectrixCanvas &canvas, const std::string &text, int scale) {
+static const UiGlyph &glyph_for(uint32_t code, UiFont font) {
+  const auto *begin = font == UiFont::Menu ? std::begin(ui_menu_glyphs) : std::begin(ui_body_glyphs);
+  const auto *end = font == UiFont::Menu ? std::end(ui_menu_glyphs) : std::end(ui_body_glyphs);
+  auto glyph = std::lower_bound(begin, end, code, [](const UiGlyph &g, uint32_t value) { return g.code < value; });
+  if (glyph == end || glyph->code != code)
+    glyph = std::lower_bound(begin, end, uint32_t('?'), [](const UiGlyph &g, uint32_t value) { return g.code < value; });
+  return *glyph;
+}
+int ui_text_width(const ZectrixCanvas &, const std::string &text, int scale, UiFont font) {
+  if (scale < 1) return 0;
   const auto translated = ui_translate(text);
   auto p = reinterpret_cast<const unsigned char *>(translated.c_str());
   int width = 0;
-  while (*p) { const auto code = next(p); char ascii[] = {char(code), 0}; width += code < 128 ? canvas.TextWidth(ascii, scale) : 16 * scale; }
+  while (*p) width += glyph_for(next(p), font).width * scale;
   return width;
 }
-void ui_text(ZectrixCanvas &canvas, int x, int y, const char *text, int scale) {
+void ui_text(ZectrixCanvas &canvas, int x, int y, const char *text, int scale, UiFont font) {
   if (!text || scale < 1) return;
   const auto translated = ui_translate(text);
   auto p = reinterpret_cast<const unsigned char *>(translated.c_str());
   while (*p) {
-    const auto code = next(p);
-    if (code < 128) { char ascii[] = {char(code), 0}; canvas.Text(x,y,ascii,scale); x += canvas.TextWidth(ascii,scale); continue; }
-    const auto glyph = std::lower_bound(std::begin(ui_glyphs),std::end(ui_glyphs),code,[](const UiGlyph &g, uint32_t value){return g.code < value;});
-    if (glyph != std::end(ui_glyphs) && glyph->code == code) {
-      for (int row=0;row<16;++row) for (int col=0;col<16;++col)
-        if (glyph->rows[row] & (1u << (15-col))) canvas.FillRect(x+col*scale,y+row*scale,scale,scale,true);
-    } else canvas.Text(x,y,"?",scale);
-    x += 16*scale;
+    const auto &glyph = glyph_for(next(p), font);
+    const int height = font == UiFont::Menu ? 12 : 16;
+    for (int row=0; row<height; ++row) for (int col=0; col<glyph.width; ++col)
+      if (glyph.rows[row] & (1u << (15-col))) canvas.FillRect(x+col*scale,y+row*scale,scale,scale,true);
+    x += glyph.width * scale;
   }
 }
 }

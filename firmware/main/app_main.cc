@@ -218,15 +218,15 @@ static bool present_frame(std::vector<uint8_t> frame, bool gray, bool force,
   lifecycle.state = prior;
   return result == ESP_OK;
 }
-static void render_text(const std::vector<std::string> &lines) {
+static void render_text(const std::vector<std::string> &lines, bool main_menu = false) {
   auto &canvas = *canvas_buffer;
   canvas.Clear();
-  ui_text(canvas, 16, 14, "NOTE4 / MANAGER", 2);
+  ui_text(canvas, 16, 14, "NOTE4 / MANAGER", 2, main_menu ? UiFont::Menu : UiFont::Body);
   canvas.Line(16, 51, 384, 51);
-  int y = 66;
+  int y = main_menu ? 60 : 66;
   for (const auto &line : lines) {
-    ui_text(canvas, 16, y, line.c_str());
-    y += 24;
+    ui_text(canvas, 16, y, line.c_str(), main_menu ? 2 : 1, main_menu ? UiFont::Menu : UiFont::Body);
+    y += main_menu ? 29 : 24;
     if (y > 280)
       break;
   }
@@ -263,7 +263,7 @@ static void draw_menu() {
     if (!store.healthy)
       lines.push_back("Storage needs initialization");
   }
-  render_text(lines);
+  render_text(lines, menu_page == MenuPage::Root && store.healthy);
 }
 static void draw_management() {
   auto net = network_status();

@@ -6,4 +6,4 @@ The canvas ASCII bitmap and `web/src/clock-font.json` are rasterized from TRMNL1
 
 ESP-IDF, esp_codec_dev and littlefs are build dependencies with their own licenses. No official demonstration artwork or Slate code is copied.
 
-The application UI bitmap subset (`firmware/main/ui_font.h`) is generated from Noto Sans CJK SC Regular at notofonts/noto-cjk revision f8d157532fbfaeda587e826d4cd5b21a49186f7c. Copyright © 2014–2021 Adobe; distributed under SIL OFL 1.1, reproduced in `licenses/NOTE4_UI_FONT_LICENSE.txt`. The generated subset is named NOTE4 UI.
+The application UI bitmap subsets (`firmware/main/ui_font.h`) use GNU Unifont 17.0.05 (body) and Fusion Pixel Font 2026.09.01 (menu), under SIL OFL 1.1. Source attribution, exact hashes and complete license references are in `licenses/NOTE4_UI_FONT_LICENSE.txt`. The generated subsets are named NOTE4 UI Body and NOTE4 UI Menu. The separate canvas/card ASCII font remains covered by the TRMNL notice above.

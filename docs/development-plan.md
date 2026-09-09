@@ -81,3 +81,9 @@ For iPhone signing, choose the development team's identifier from the provisioni
 Three-mode Wi-Fi behavior, configuration, discovery, migration and acceptance are documented in [network-modes.md](network-modes.md). Station modes no longer implicitly keep a hotspot running.
 
 The device-side connection switches, hierarchy and persistent UI language are described in [physical input](buttons.md). Editor refresh controls follow [refresh management](refresh-management.md). Generate label/font changes with `scripts/generate-ui-font.py`; the pinned source font and license are documented in that script and `licenses/NOTE4_UI_FONT_LICENSE.txt`.
+
+### Device UI typography
+
+The healthy root menu uses NOTE4 UI Menu (Fusion Pixel proportional Simplified Chinese 12px, integer scale 2). Both languages share a baseline, 24px cells and 29px row spacing; all eight entries fit the 400×300 panel. Submenus, management/access screens and diagnostics use NOTE4 UI Body (GNU Unifont native 16px; 32px headings). When storage is unhealthy the root menu uses the compact body layout to retain the ninth diagnostic line. Font changes do not change card/canvas typography.
+
+The generator verifies pinned font SHA256 values and bounds before writing both subsets. It includes printable ASCII and firmware labels, not arbitrary CJK SSIDs; unsupported characters render as `?`. `scripts/test-native.sh` checks both language menus, footer widths, fallback measurement and drawing bounds.
