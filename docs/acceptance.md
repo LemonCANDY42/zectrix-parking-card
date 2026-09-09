@@ -118,3 +118,10 @@ App **0.4.0 (7)** built and installed; automatic launch was blocked by the iPhon
 ### Code Scanner HTTP navigation diagnosis
 
 2026-09-09: user screenshot supplies the previously missing Safari error text: HTTP navigation blocked with HTTPS-Only enabled when arriving from Code Scanner. A read-only probe to the displayed LAN endpoint received HTTP 200 and partial page data; HTTPS TCP 443 refused connection. The HTTP body probe was bounded to five seconds and is not a complete download/performance test. Current firmware generates complete HTTP URL QRs and serves no TLS. No QR/protocol or browser-security-setting change was made. The user confirmed that entering the complete HTTP URL manually in Safari opens the console. This accepts the manual browser entry workaround, while Code Scanner direct entry remains unresolved.
+
+
+## Local HTTPS and iPhone trust profile (2026-09-09)
+
+Source `c6036ce`: native lifecycle/storage/network/power checks pass, including HTTPS Origin/default-port/cross-scheme rejection cases. The private ECDSA certificate verifies against its root for both note4.local and 192.168.4.1. ESP-IDF 5.5.1 build passes in `local/build-https`; binary size 0x33be00 fits the existing 6 MiB application partition. Firmware installed with all three original backup copies, device identity/security and three written segments verified; NVS preserved. Firmware SHA256 `910267698b2b4ac0f6932ed8d61bfe1ace0e5720e0a1350bab091b0753394788`. The editor and iPhone App 0.4.0 (7) are unchanged.
+
+The root key stays outside the repository/firmware. The device key is embedded only in this private local build; it must not be published. The public mobileconfig profile contains only the root certificate. Server certificate expires 2027-09-09 10:45 UTC. Physical service activation/TLS/Web transfer, iPhone profile installation/full trust and Code Scanner entry remain pending; a post-install probe timed out resolving note4.local while awaiting the user reopening management. No Mac network switching or phone trust mutation was performed.
