@@ -69,6 +69,12 @@ int main() {
   assert(dirty.x == 392 && dirty.y == 299 && dirty.width == 8 &&
          dirty.height == 1);
   assert(dirty_rect({}, after).width == 400);
+  assert(network_request_error("NOTE4.LOCAL:443", "https://note4.local", "192.168.4.1", true).empty());
+  assert(network_request_error("note4.local", "https://note4.local:443", "192.168.4.1", true).empty());
+  assert(network_request_error("note4.local", "http://note4.local", "192.168.4.1", true) == "origin_rejected");
+  assert(network_request_error("note4.local:80", "https://note4.local", "192.168.4.1", true) == "host_rejected");
+  assert(network_request_error("note4.local", "https://note4.local:444", "192.168.4.1", true) == "origin_rejected");
+  assert(network_request_error("note4.local", "https://note4.local.evil.example", "192.168.4.1", true) == "origin_rejected");
   assert(network_request_error("192.168.4.1:80", "http://192.168.4.1", "192.168.4.1").empty());
   assert(network_request_error("NOTE4.LOCAL", "http://note4.local:80", "192.168.4.1").empty());
   assert(network_request_error("192.168.4.1", "", "192.168.4.1").empty());

@@ -1,5 +1,6 @@
 #include "esp_event.h"
 #include "esp_http_server.h"
+#include "esp_https_server.h"
 #include "esp_netif.h"
 #include "esp_timer.h"
 #include "esp_wifi.h"
@@ -13,6 +14,18 @@
 
 namespace manager {
 static httpd_handle_t server = nullptr;
+static httpd_handle_t tls_server = nullptr;
+static std::atomic<bool> tls_ready{false};
+#ifdef NOTE4_LOCAL_HTTPS
+extern const uint8_t cert_start[] asm("_binary_note4_server_cert_start");
+extern const uint8_t cert_end[] asm("_binary_note4_server_cert_end");
+extern const uint8_t key_start[] asm("_binary_note4_server_key_start");
+extern const uint8_t key_end[] asm("_binary_note4_server_key_end");
+extern const uint8_t profile_start[] asm("_binary_note4_profile_start");
+extern const uint8_t profile_end[] asm("_binary_note4_profile_end");
+#endif
+static bool secure_request(httpd_req_t *req) { return httpd_get_global_user_ctx(req->handle) != nullptr; }
+
 static bool initialized = false;
 static std::atomic<bool> started{false};
 static esp_netif_t *station = nullptr, *ap = nullptr;
@@ -97,6 +110,9 @@ Json network_status() {
   cJSON_AddStringToObject(j.get(), "error", failure.c_str());
   cJSON_AddNumberToObject(j.get(), "attempts", join.attempts);
   cJSON_AddBoolToObject(j.get(), "mdns", mdns_ready && !address.empty());
+  const auto url = tls_ready.load() ? (mode == NetworkMode::Hotspot ? "https://192.168.4.1" : "https://note4.local") : "http://" + address;
+  cJSON_AddStringToObject(j.get(), "managementUrl", address.empty() ? "" : url.c_str());
+  cJSON_AddBoolToObject(j.get(), "https", tls_ready.load());
   return j;
 }
 void network_tick() {
@@ -131,10 +147,10 @@ static esp_err_t page(httpd_req_t *req) {
   char host[128] = {};
   httpd_req_get_hdr_value_str(req, "Host", host, sizeof(host));
   const auto address = network_address();
-  if (!note4::network_host_allowed(host, address)) {
+  if (!note4::network_host_allowed(host, address, secure_request(req))) {
     if (address.empty())
       return unavailable(req);
-    const auto location = "http://" + address + "/";
+    const auto location = secure_request(req) ? "https://note4.local/" : "http://" + address + "/";
     httpd_resp_set_status(req, "302 Found");
     httpd_resp_set_hdr(req, "Location", location.c_str());
     return httpd_resp_sendstr(req, "Open the device address");
@@ -143,6 +159,15 @@ static esp_err_t page(httpd_req_t *req) {
   httpd_resp_set_hdr(req, "Content-Encoding", "gzip");
   return httpd_resp_send(req, (const char *)web_start, web_end - web_start);
 }
+#ifdef NOTE4_LOCAL_HTTPS
+static esp_err_t profile(httpd_req_t *req) {
+  if (!management_open()) return unavailable(req);
+  headers(req);
+  httpd_resp_set_type(req, "application/x-apple-aspen-config");
+  httpd_resp_set_hdr(req, "Content-Disposition", "attachment; filename=note4.mobileconfig");
+  return httpd_resp_send(req, (const char *)profile_start, profile_end - profile_start);
+}
+#endif
 static esp_err_t command(httpd_req_t *req) {
   if (!management_open())
     return unavailable(req);
@@ -157,7 +182,7 @@ static esp_err_t command(httpd_req_t *req) {
   char origin[192] = {}, host[128] = {};
   httpd_req_get_hdr_value_str(req, "Origin", origin, sizeof(origin));
   httpd_req_get_hdr_value_str(req, "Host", host, sizeof(host));
-  const auto rejected = note4::network_request_error(host, origin, network_address());
+  const auto rejected = note4::network_request_error(host, origin, network_address(), secure_request(req));
   if (!rejected.empty()) {
     Json detail(cJSON_CreateObject());
     cJSON_AddStringToObject(detail.get(), "error", rejected.c_str());
@@ -326,6 +351,8 @@ std::string network_start(NetworkMode requested, const std::string &ssid,
   }
   httpd_config_t cfg = HTTPD_DEFAULT_CONFIG();
   cfg.stack_size = 8192;
+  cfg.max_open_sockets = 3;
+  cfg.lru_purge_enable = true;
   cfg.max_uri_handlers = 8;
   cfg.recv_wait_timeout = 10;
   cfg.send_wait_timeout = 10;
@@ -342,6 +369,38 @@ std::string network_start(NetworkMode requested, const std::string &ssid,
   root.uri = "/*";
   root.method = HTTP_GET;
   root.handler = page;
+#ifdef NOTE4_LOCAL_HTTPS
+  httpd_uri_t trust = {};
+  trust.uri = "/note4.mobileconfig";
+  trust.method = HTTP_GET;
+  trust.handler = profile;
+  if (httpd_register_uri_handler(server, &trust) != ESP_OK) {
+    network_stop();
+    return "profile_route_failed";
+  }
+  httpd_ssl_config_t tls = HTTPD_SSL_CONFIG_DEFAULT();
+  tls.httpd = cfg;
+  tls.httpd.ctrl_port = 32769;
+  tls.httpd.stack_size = 10240;
+  tls.httpd.global_user_ctx = &tls_ready;
+  tls.httpd.global_user_ctx_free_fn = [](void *) {};
+  tls.servercert = cert_start;
+  tls.servercert_len = cert_end - cert_start;
+  tls.prvtkey_pem = key_start;
+  tls.prvtkey_len = key_end - key_start;
+  if (httpd_ssl_start(&tls_server, &tls) != ESP_OK) {
+    network_stop();
+    return "https_start_failed";
+  }
+  if (httpd_register_uri_handler(tls_server, &api) != ESP_OK ||
+      httpd_register_uri_handler(tls_server, &trust) != ESP_OK ||
+      httpd_register_uri_handler(tls_server, &root) != ESP_OK) {
+    network_stop();
+    return "https_route_failed";
+  }
+  tls_ready = true;
+  if (mdns_ready) mdns_service_add(nullptr, "_https", "_tcp", 443, nullptr, 0);
+#endif
   if (httpd_register_uri_handler(server, &api) != ESP_OK ||
       httpd_register_uri_handler(server, &root) != ESP_OK) {
     network_stop();
@@ -351,6 +410,11 @@ std::string network_start(NetworkMode requested, const std::string &ssid,
 }
 void network_stop() {
   const bool running = started.exchange(false);
+  tls_ready = false;
+  if (tls_server) {
+    httpd_ssl_stop(tls_server);
+    tls_server = nullptr;
+  }
   if (server) {
     httpd_stop(server);
     server = nullptr;

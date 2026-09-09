@@ -102,29 +102,31 @@ Gesture ButtonTracker::update(bool down, uint64_t now, bool immediate_click) {
   }
   return Gesture::None;
 }
-static std::string normalized_authority(std::string host) {
+static std::string normalized_authority(std::string host, bool secure) {
   for (auto &c : host)
     if (c >= 'A' && c <= 'Z')
       c += 'a' - 'A';
-  if (host.size() > 3 && host.compare(host.size() - 3, 3, ":80") == 0)
-    host.resize(host.size() - 3);
+  const std::string port = secure ? ":443" : ":80";
+  if (host.size() > port.size() && host.compare(host.size() - port.size(), port.size(), port) == 0)
+    host.resize(host.size() - port.size());
   return host;
 }
-bool network_host_allowed(std::string host, const std::string &address) {
-  host = normalized_authority(host);
+bool network_host_allowed(std::string host, const std::string &address, bool secure) {
+  host = normalized_authority(host, secure);
   return !address.empty() && (host == address || host == "note4.local");
 }
 std::string network_request_error(const std::string &host,
                                   const std::string &origin,
-                                  const std::string &address) {
-  if (!network_host_allowed(host, address))
+                                  const std::string &address, bool secure) {
+  if (!network_host_allowed(host, address, secure))
     return "host_rejected";
   if (origin.empty())
     return {};
   // Compare serialized HTTP origins with default ports and DNS case normalized.
   // Opaque/null origins and foreign sites remain rejected.
-  if (origin.compare(0, 7, "http://") != 0 ||
-      normalized_authority(origin.substr(7)) != normalized_authority(host))
+  const std::string scheme = secure ? "https://" : "http://";
+  if (origin.compare(0, scheme.size(), scheme) != 0 ||
+      normalized_authority(origin.substr(scheme.size()), secure) != normalized_authority(host, secure))
     return "origin_rejected";
   return {};
 }

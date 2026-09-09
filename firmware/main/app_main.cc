@@ -362,7 +362,7 @@ static void draw_management() {
   const auto address = str(net.get(), "address");
   if (mode == "hotspot" && !address.empty()) {
     draw_hotspot_access(canvas, str(net.get(), "ssid"), ap_password,
-                        "http://" + address, access_code,
+                        str(net.get(), "managementUrl"), access_code,
                         passkey.load() ? std::to_string(passkey.load()) : "",
                         lifecycle.powered_management);
     present_frame(std::vector<uint8_t>(canvas.data(), canvas.data() + canvas.size()),
@@ -378,7 +378,7 @@ static void draw_management() {
     name = name.substr(0, 35) + "...";
   ui_text(canvas, 16, 110, name.c_str());
   if (!address.empty()) {
-    const auto url = "http://" + address;
+    const auto url = str(net.get(), "managementUrl");
     ui_text(canvas, 16, 134, url.c_str());
     draw_access_qr(canvas, url, 268, 158, 116);
   } else if (state == "failed")
@@ -392,7 +392,7 @@ static void draw_management() {
   } else if (!last_error.empty()) {
     ui_text(canvas, 16, 184, last_error.c_str());
   } else if (boolean(net.get(), "mdns"))
-    ui_text(canvas, 16, 184, "http://note4.local");
+    ui_text(canvas, 16, 184, boolean(net.get(), "https") ? "https://note4.local" : "http://note4.local");
   if (passkey.load())
     ui_text(canvas, 16, 234,
                 ("BLE PIN: " + std::to_string(passkey.load())).c_str());
