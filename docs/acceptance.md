@@ -36,7 +36,7 @@ Current installed image hashes:
 ```text
 8ee36423702f2438e4494d4b01345118ec25e7cdf3746d42aa31a8c064e0109d  bootloader.bin
 37d280933d6cbbe68b669cff7594c189d79797074a617a4e463e322c414ae766  partition-table.bin
-3f67c3d77ecd44e0e37e75b8605cb94701497f86cda37f11a1b3bf2756d9ebbe  note4_manager.bin
+8d85071cb2a41601e4e89c132f486c3cef4d02bb824b4e04ec9329bb3b984d65  note4_manager.bin
 ```
 
 ## Three-mode networking follow-up
@@ -52,3 +52,5 @@ The production canvas renderer and pinned QR encoder produced a 400×300 placeho
 ## First phone Web authorization failure
 
 The user confirmed the dual-code page displays normally and the phone can join the hotspot. Submitting the access code reports the generic connection error, with no device approval prompt, both from the automatic Wi-Fi window and from the management QR in Safari. This is an unresolved failure, not successful Web acceptance. The frontend previously mapped every non-2xx HTTP response to a lost-connection message. A diagnostic update now distinguishes HTTP 400/403/431/503 and retains other status codes; five transport regression cases pass (16 Web tests total). The actual response status and root cause still require device reproduction.
+
+The diagnostic HTTP-error build (source 1ca789f) was installed with segment verification, preserving NVS. The phone reproduction result is pending.
