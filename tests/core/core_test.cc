@@ -56,6 +56,15 @@ int main() {
   menu.update(true, 700, true);
   assert(menu.update(true, 2700, true) == Gesture::LongPress);
   assert(menu.update(false, 2800, true) == Gesture::None);
+  WakeStatusHold wake_hold(true,100);
+  assert(!wake_hold.update(true,2099));
+  assert(wake_hold.update(true,2100));
+  assert(!wake_hold.update(true,5000));
+  WakeStatusHold short_wake(true,0);
+  assert(!short_wake.update(false,1000));
+  assert(!short_wake.update(true,3000));
+  WakeStatusHold other_wake(false,0);
+  assert(!other_wake.update(true,5000));
   std::vector<uint8_t> before(15000, 255), after = before;
   assert(dirty_rect(before, after).width == 0);
   after[66 * 50 + 2] = 0;

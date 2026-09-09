@@ -112,5 +112,18 @@
   "Forecast: open app or web": "续航预测请打开 App 或网页",
   "Hold OK for settings": "长按确认返回设置",
   "indicator_shutdown_failed": "指示灯关闭失败",
-  "Charging": "充电中"
+  "Charging": "充电中",
+  "Full": "已满",
+  "Battery": "电池",
+  "Fault": "异常",
+  "Woke from sleep": "刚从休眠唤醒",
+  "Power standby": "供电待机",
+  "Awake now": "当前运行中",
+  "Left: ": "续航 ",
+  "Full: ": "充满 ",
+  "No data": "数据不足",
+  "Unavailable": "暂无读数",
+  "Finishing": "充电收尾",
+  "Charge now": "请充电",
+  "Uncertain": "暂无估计"
 }

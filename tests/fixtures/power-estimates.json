@@ -1,0 +1,1349 @@
+[
+  {
+    "name": "stable",
+    "kind": "runtime",
+    "samples": [
+      {
+        "id": 1,
+        "at": 1788941100,
+        "boot": 1,
+        "uptime": 0,
+        "mv": 3900,
+        "percent": 90,
+        "charge": 0,
+        "context": 0,
+        "reason": 0
+      },
+      {
+        "id": 2,
+        "at": 1788944700,
+        "boot": 1,
+        "uptime": 3600,
+        "mv": 3900,
+        "percent": 89,
+        "charge": 0,
+        "context": 0,
+        "reason": 0
+      },
+      {
+        "id": 3,
+        "at": 1788948300,
+        "boot": 1,
+        "uptime": 7200,
+        "mv": 3900,
+        "percent": 88,
+        "charge": 0,
+        "context": 0,
+        "reason": 0
+      },
+      {
+        "id": 4,
+        "at": 1788951900,
+        "boot": 1,
+        "uptime": 10800,
+        "mv": 3900,
+        "percent": 87,
+        "charge": 0,
+        "context": 0,
+        "reason": 0
+      },
+      {
+        "id": 5,
+        "at": 1788955500,
+        "boot": 1,
+        "uptime": 14400,
+        "mv": 3900,
+        "percent": 86,
+        "charge": 0,
+        "context": 0,
+        "reason": 0
+      },
+      {
+        "id": 6,
+        "at": 1788959100,
+        "boot": 1,
+        "uptime": 18000,
+        "mv": 3900,
+        "percent": 85,
+        "charge": 0,
+        "context": 0,
+        "reason": 0
+      },
+      {
+        "id": 7,
+        "at": 1788962700,
+        "boot": 1,
+        "uptime": 21600,
+        "mv": 3900,
+        "percent": 84,
+        "charge": 0,
+        "context": 0,
+        "reason": 0
+      },
+      {
+        "id": 8,
+        "at": 1788966300,
+        "boot": 1,
+        "uptime": 25200,
+        "mv": 3900,
+        "percent": 83,
+        "charge": 0,
+        "context": 0,
+        "reason": 0
+      },
+      {
+        "id": 9,
+        "at": 1788969900,
+        "boot": 1,
+        "uptime": 28800,
+        "mv": 3900,
+        "percent": 82,
+        "charge": 0,
+        "context": 0,
+        "reason": 0
+      },
+      {
+        "id": 10,
+        "at": 1788973500,
+        "boot": 1,
+        "uptime": 32400,
+        "mv": 3900,
+        "percent": 81,
+        "charge": 0,
+        "context": 0,
+        "reason": 0
+      },
+      {
+        "id": 11,
+        "at": 1788977100,
+        "boot": 1,
+        "uptime": 36000,
+        "mv": 3900,
+        "percent": 80,
+        "charge": 0,
+        "context": 0,
+        "reason": 0
+      },
+      {
+        "id": 12,
+        "at": 1788980700,
+        "boot": 1,
+        "uptime": 39600,
+        "mv": 3900,
+        "percent": 79,
+        "charge": 0,
+        "context": 0,
+        "reason": 0
+      },
+      {
+        "id": 13,
+        "at": 1788984300,
+        "boot": 1,
+        "uptime": 43200,
+        "mv": 3900,
+        "percent": 78,
+        "charge": 0,
+        "context": 0,
+        "reason": 0
+      },
+      {
+        "id": 14,
+        "at": 1788987900,
+        "boot": 1,
+        "uptime": 46800,
+        "mv": 3900,
+        "percent": 77,
+        "charge": 0,
+        "context": 0,
+        "reason": 0
+      }
+    ],
+    "percent": 77,
+    "now": 1788991500,
+    "context": 0,
+    "available": true,
+    "low": 55.38461538461538,
+    "high": 86.39999999999999
+  },
+  {
+    "name": "flat",
+    "kind": "runtime",
+    "samples": [
+      {
+        "id": 1,
+        "at": 1788941100,
+        "boot": 1,
+        "uptime": 0,
+        "mv": 3900,
+        "percent": 80,
+        "charge": 0,
+        "context": 0,
+        "reason": 0
+      },
+      {
+        "id": 2,
+        "at": 1788944700,
+        "boot": 1,
+        "uptime": 3600,
+        "mv": 3900,
+        "percent": 80,
+        "charge": 0,
+        "context": 0,
+        "reason": 0
+      },
+      {
+        "id": 3,
+        "at": 1788948300,
+        "boot": 1,
+        "uptime": 7200,
+        "mv": 3900,
+        "percent": 80,
+        "charge": 0,
+        "context": 0,
+        "reason": 0
+      },
+      {
+        "id": 4,
+        "at": 1788951900,
+        "boot": 1,
+        "uptime": 10800,
+        "mv": 3900,
+        "percent": 80,
+        "charge": 0,
+        "context": 0,
+        "reason": 0
+      },
+      {
+        "id": 5,
+        "at": 1788955500,
+        "boot": 1,
+        "uptime": 14400,
+        "mv": 3900,
+        "percent": 80,
+        "charge": 0,
+        "context": 0,
+        "reason": 0
+      },
+      {
+        "id": 6,
+        "at": 1788959100,
+        "boot": 1,
+        "uptime": 18000,
+        "mv": 3900,
+        "percent": 80,
+        "charge": 0,
+        "context": 0,
+        "reason": 0
+      },
+      {
+        "id": 7,
+        "at": 1788962700,
+        "boot": 1,
+        "uptime": 21600,
+        "mv": 3900,
+        "percent": 80,
+        "charge": 0,
+        "context": 0,
+        "reason": 0
+      },
+      {
+        "id": 8,
+        "at": 1788966300,
+        "boot": 1,
+        "uptime": 25200,
+        "mv": 3900,
+        "percent": 80,
+        "charge": 0,
+        "context": 0,
+        "reason": 0
+      },
+      {
+        "id": 9,
+        "at": 1788969900,
+        "boot": 1,
+        "uptime": 28800,
+        "mv": 3900,
+        "percent": 80,
+        "charge": 0,
+        "context": 0,
+        "reason": 0
+      },
+      {
+        "id": 10,
+        "at": 1788973500,
+        "boot": 1,
+        "uptime": 32400,
+        "mv": 3900,
+        "percent": 80,
+        "charge": 0,
+        "context": 0,
+        "reason": 0
+      },
+      {
+        "id": 11,
+        "at": 1788977100,
+        "boot": 1,
+        "uptime": 36000,
+        "mv": 3900,
+        "percent": 80,
+        "charge": 0,
+        "context": 0,
+        "reason": 0
+      },
+      {
+        "id": 12,
+        "at": 1788980700,
+        "boot": 1,
+        "uptime": 39600,
+        "mv": 3900,
+        "percent": 80,
+        "charge": 0,
+        "context": 0,
+        "reason": 0
+      },
+      {
+        "id": 13,
+        "at": 1788984300,
+        "boot": 1,
+        "uptime": 43200,
+        "mv": 3900,
+        "percent": 80,
+        "charge": 0,
+        "context": 0,
+        "reason": 0
+      },
+      {
+        "id": 14,
+        "at": 1788987900,
+        "boot": 1,
+        "uptime": 46800,
+        "mv": 3900,
+        "percent": 80,
+        "charge": 0,
+        "context": 0,
+        "reason": 0
+      }
+    ],
+    "percent": 80,
+    "now": 1788991500,
+    "context": 0,
+    "available": false
+  },
+  {
+    "name": "sparse",
+    "kind": "runtime",
+    "samples": [
+      {
+        "id": 1,
+        "at": 1788941100,
+        "boot": 1,
+        "uptime": 0,
+        "mv": 3900,
+        "percent": 90,
+        "charge": 0,
+        "context": 0,
+        "reason": 0
+      },
+      {
+        "id": 2,
+        "at": 1788944700,
+        "boot": 1,
+        "uptime": 3600,
+        "mv": 3900,
+        "percent": 89,
+        "charge": 0,
+        "context": 0,
+        "reason": 0
+      },
+      {
+        "id": 3,
+        "at": 1788948300,
+        "boot": 1,
+        "uptime": 7200,
+        "mv": 3900,
+        "percent": 88,
+        "charge": 0,
+        "context": 0,
+        "reason": 0
+      }
+    ],
+    "percent": 77,
+    "now": 1788991500,
+    "context": 0,
+    "available": false
+  },
+  {
+    "name": "clock-reset",
+    "kind": "runtime",
+    "samples": [
+      {
+        "id": 1,
+        "at": 1788941100,
+        "boot": 1,
+        "uptime": 0,
+        "mv": 3900,
+        "percent": 90,
+        "charge": 0,
+        "context": 0,
+        "reason": 0
+      },
+      {
+        "id": 2,
+        "at": 1788944700,
+        "boot": 1,
+        "uptime": 3600,
+        "mv": 3900,
+        "percent": 89,
+        "charge": 0,
+        "context": 0,
+        "reason": 0
+      },
+      {
+        "id": 3,
+        "at": 1788948300,
+        "boot": 1,
+        "uptime": 7200,
+        "mv": 3900,
+        "percent": 88,
+        "charge": 0,
+        "context": 0,
+        "reason": 0
+      },
+      {
+        "id": 4,
+        "at": 1788951900,
+        "boot": 1,
+        "uptime": 10800,
+        "mv": 3900,
+        "percent": 87,
+        "charge": 0,
+        "context": 0,
+        "reason": 0
+      },
+      {
+        "id": 5,
+        "at": 1788955500,
+        "boot": 1,
+        "uptime": 14400,
+        "mv": 3900,
+        "percent": 86,
+        "charge": 0,
+        "context": 0,
+        "reason": 0
+      },
+      {
+        "id": 6,
+        "at": 1788959100,
+        "boot": 1,
+        "uptime": 18000,
+        "mv": 3900,
+        "percent": 85,
+        "charge": 0,
+        "context": 0,
+        "reason": 0
+      },
+      {
+        "id": 7,
+        "at": 1788962700,
+        "boot": 1,
+        "uptime": 21600,
+        "mv": 3900,
+        "percent": 84,
+        "charge": 0,
+        "context": 0,
+        "reason": 0
+      },
+      {
+        "id": 8,
+        "at": 1788966300,
+        "boot": 1,
+        "uptime": 25200,
+        "mv": 3900,
+        "percent": 83,
+        "charge": 0,
+        "context": 0,
+        "reason": 3
+      },
+      {
+        "id": 9,
+        "at": 1788969900,
+        "boot": 1,
+        "uptime": 28800,
+        "mv": 3900,
+        "percent": 82,
+        "charge": 0,
+        "context": 0,
+        "reason": 0
+      },
+      {
+        "id": 10,
+        "at": 1788973500,
+        "boot": 1,
+        "uptime": 32400,
+        "mv": 3900,
+        "percent": 81,
+        "charge": 0,
+        "context": 0,
+        "reason": 0
+      },
+      {
+        "id": 11,
+        "at": 1788977100,
+        "boot": 1,
+        "uptime": 36000,
+        "mv": 3900,
+        "percent": 80,
+        "charge": 0,
+        "context": 0,
+        "reason": 0
+      },
+      {
+        "id": 12,
+        "at": 1788980700,
+        "boot": 1,
+        "uptime": 39600,
+        "mv": 3900,
+        "percent": 79,
+        "charge": 0,
+        "context": 0,
+        "reason": 0
+      },
+      {
+        "id": 13,
+        "at": 1788984300,
+        "boot": 1,
+        "uptime": 43200,
+        "mv": 3900,
+        "percent": 78,
+        "charge": 0,
+        "context": 0,
+        "reason": 0
+      },
+      {
+        "id": 14,
+        "at": 1788987900,
+        "boot": 1,
+        "uptime": 46800,
+        "mv": 3900,
+        "percent": 77,
+        "charge": 0,
+        "context": 0,
+        "reason": 0
+      }
+    ],
+    "percent": 77,
+    "now": 1788991500,
+    "context": 0,
+    "available": false
+  },
+  {
+    "name": "context-change",
+    "kind": "runtime",
+    "samples": [
+      {
+        "id": 1,
+        "at": 1788941100,
+        "boot": 1,
+        "uptime": 0,
+        "mv": 3900,
+        "percent": 90,
+        "charge": 0,
+        "context": 0,
+        "reason": 0
+      },
+      {
+        "id": 2,
+        "at": 1788944700,
+        "boot": 1,
+        "uptime": 3600,
+        "mv": 3900,
+        "percent": 89,
+        "charge": 0,
+        "context": 0,
+        "reason": 0
+      },
+      {
+        "id": 3,
+        "at": 1788948300,
+        "boot": 1,
+        "uptime": 7200,
+        "mv": 3900,
+        "percent": 88,
+        "charge": 0,
+        "context": 0,
+        "reason": 0
+      },
+      {
+        "id": 4,
+        "at": 1788951900,
+        "boot": 1,
+        "uptime": 10800,
+        "mv": 3900,
+        "percent": 87,
+        "charge": 0,
+        "context": 0,
+        "reason": 0
+      },
+      {
+        "id": 5,
+        "at": 1788955500,
+        "boot": 1,
+        "uptime": 14400,
+        "mv": 3900,
+        "percent": 86,
+        "charge": 0,
+        "context": 0,
+        "reason": 0
+      },
+      {
+        "id": 6,
+        "at": 1788959100,
+        "boot": 1,
+        "uptime": 18000,
+        "mv": 3900,
+        "percent": 85,
+        "charge": 0,
+        "context": 0,
+        "reason": 0
+      },
+      {
+        "id": 7,
+        "at": 1788962700,
+        "boot": 1,
+        "uptime": 21600,
+        "mv": 3900,
+        "percent": 84,
+        "charge": 0,
+        "context": 0,
+        "reason": 0
+      },
+      {
+        "id": 8,
+        "at": 1788966300,
+        "boot": 1,
+        "uptime": 25200,
+        "mv": 3900,
+        "percent": 83,
+        "charge": 0,
+        "context": 1,
+        "reason": 0
+      },
+      {
+        "id": 9,
+        "at": 1788969900,
+        "boot": 1,
+        "uptime": 28800,
+        "mv": 3900,
+        "percent": 82,
+        "charge": 0,
+        "context": 1,
+        "reason": 0
+      },
+      {
+        "id": 10,
+        "at": 1788973500,
+        "boot": 1,
+        "uptime": 32400,
+        "mv": 3900,
+        "percent": 81,
+        "charge": 0,
+        "context": 1,
+        "reason": 0
+      },
+      {
+        "id": 11,
+        "at": 1788977100,
+        "boot": 1,
+        "uptime": 36000,
+        "mv": 3900,
+        "percent": 80,
+        "charge": 0,
+        "context": 1,
+        "reason": 0
+      },
+      {
+        "id": 12,
+        "at": 1788980700,
+        "boot": 1,
+        "uptime": 39600,
+        "mv": 3900,
+        "percent": 79,
+        "charge": 0,
+        "context": 1,
+        "reason": 0
+      },
+      {
+        "id": 13,
+        "at": 1788984300,
+        "boot": 1,
+        "uptime": 43200,
+        "mv": 3900,
+        "percent": 78,
+        "charge": 0,
+        "context": 1,
+        "reason": 0
+      },
+      {
+        "id": 14,
+        "at": 1788987900,
+        "boot": 1,
+        "uptime": 46800,
+        "mv": 3900,
+        "percent": 77,
+        "charge": 0,
+        "context": 1,
+        "reason": 0
+      }
+    ],
+    "percent": 77,
+    "now": 1788991500,
+    "context": 0,
+    "available": false
+  },
+  {
+    "name": "invalid-time",
+    "kind": "runtime",
+    "samples": [
+      {
+        "id": 1,
+        "at": 0,
+        "boot": 1,
+        "uptime": 0,
+        "mv": 3900,
+        "percent": 90,
+        "charge": 0,
+        "context": 0,
+        "reason": 0
+      },
+      {
+        "id": 2,
+        "at": 0,
+        "boot": 1,
+        "uptime": 3600,
+        "mv": 3900,
+        "percent": 89,
+        "charge": 0,
+        "context": 0,
+        "reason": 0
+      },
+      {
+        "id": 3,
+        "at": 0,
+        "boot": 1,
+        "uptime": 7200,
+        "mv": 3900,
+        "percent": 88,
+        "charge": 0,
+        "context": 0,
+        "reason": 0
+      },
+      {
+        "id": 4,
+        "at": 0,
+        "boot": 1,
+        "uptime": 10800,
+        "mv": 3900,
+        "percent": 87,
+        "charge": 0,
+        "context": 0,
+        "reason": 0
+      },
+      {
+        "id": 5,
+        "at": 0,
+        "boot": 1,
+        "uptime": 14400,
+        "mv": 3900,
+        "percent": 86,
+        "charge": 0,
+        "context": 0,
+        "reason": 0
+      },
+      {
+        "id": 6,
+        "at": 0,
+        "boot": 1,
+        "uptime": 18000,
+        "mv": 3900,
+        "percent": 85,
+        "charge": 0,
+        "context": 0,
+        "reason": 0
+      },
+      {
+        "id": 7,
+        "at": 0,
+        "boot": 1,
+        "uptime": 21600,
+        "mv": 3900,
+        "percent": 84,
+        "charge": 0,
+        "context": 0,
+        "reason": 0
+      },
+      {
+        "id": 8,
+        "at": 0,
+        "boot": 1,
+        "uptime": 25200,
+        "mv": 3900,
+        "percent": 83,
+        "charge": 0,
+        "context": 0,
+        "reason": 0
+      },
+      {
+        "id": 9,
+        "at": 0,
+        "boot": 1,
+        "uptime": 28800,
+        "mv": 3900,
+        "percent": 82,
+        "charge": 0,
+        "context": 0,
+        "reason": 0
+      },
+      {
+        "id": 10,
+        "at": 0,
+        "boot": 1,
+        "uptime": 32400,
+        "mv": 3900,
+        "percent": 81,
+        "charge": 0,
+        "context": 0,
+        "reason": 0
+      },
+      {
+        "id": 11,
+        "at": 0,
+        "boot": 1,
+        "uptime": 36000,
+        "mv": 3900,
+        "percent": 80,
+        "charge": 0,
+        "context": 0,
+        "reason": 0
+      },
+      {
+        "id": 12,
+        "at": 0,
+        "boot": 1,
+        "uptime": 39600,
+        "mv": 3900,
+        "percent": 79,
+        "charge": 0,
+        "context": 0,
+        "reason": 0
+      },
+      {
+        "id": 13,
+        "at": 0,
+        "boot": 1,
+        "uptime": 43200,
+        "mv": 3900,
+        "percent": 78,
+        "charge": 0,
+        "context": 0,
+        "reason": 0
+      },
+      {
+        "id": 14,
+        "at": 0,
+        "boot": 1,
+        "uptime": 46800,
+        "mv": 3900,
+        "percent": 77,
+        "charge": 0,
+        "context": 0,
+        "reason": 0
+      }
+    ],
+    "percent": 77,
+    "now": 1788991500,
+    "context": 0,
+    "available": false
+  },
+  {
+    "name": "low",
+    "kind": "runtime",
+    "samples": [
+      {
+        "id": 1,
+        "at": 1788941100,
+        "boot": 1,
+        "uptime": 0,
+        "mv": 3900,
+        "percent": 90,
+        "charge": 0,
+        "context": 0,
+        "reason": 0
+      },
+      {
+        "id": 2,
+        "at": 1788944700,
+        "boot": 1,
+        "uptime": 3600,
+        "mv": 3900,
+        "percent": 89,
+        "charge": 0,
+        "context": 0,
+        "reason": 0
+      },
+      {
+        "id": 3,
+        "at": 1788948300,
+        "boot": 1,
+        "uptime": 7200,
+        "mv": 3900,
+        "percent": 88,
+        "charge": 0,
+        "context": 0,
+        "reason": 0
+      },
+      {
+        "id": 4,
+        "at": 1788951900,
+        "boot": 1,
+        "uptime": 10800,
+        "mv": 3900,
+        "percent": 87,
+        "charge": 0,
+        "context": 0,
+        "reason": 0
+      },
+      {
+        "id": 5,
+        "at": 1788955500,
+        "boot": 1,
+        "uptime": 14400,
+        "mv": 3900,
+        "percent": 86,
+        "charge": 0,
+        "context": 0,
+        "reason": 0
+      },
+      {
+        "id": 6,
+        "at": 1788959100,
+        "boot": 1,
+        "uptime": 18000,
+        "mv": 3900,
+        "percent": 85,
+        "charge": 0,
+        "context": 0,
+        "reason": 0
+      },
+      {
+        "id": 7,
+        "at": 1788962700,
+        "boot": 1,
+        "uptime": 21600,
+        "mv": 3900,
+        "percent": 84,
+        "charge": 0,
+        "context": 0,
+        "reason": 0
+      },
+      {
+        "id": 8,
+        "at": 1788966300,
+        "boot": 1,
+        "uptime": 25200,
+        "mv": 3900,
+        "percent": 83,
+        "charge": 0,
+        "context": 0,
+        "reason": 0
+      },
+      {
+        "id": 9,
+        "at": 1788969900,
+        "boot": 1,
+        "uptime": 28800,
+        "mv": 3900,
+        "percent": 82,
+        "charge": 0,
+        "context": 0,
+        "reason": 0
+      },
+      {
+        "id": 10,
+        "at": 1788973500,
+        "boot": 1,
+        "uptime": 32400,
+        "mv": 3900,
+        "percent": 81,
+        "charge": 0,
+        "context": 0,
+        "reason": 0
+      },
+      {
+        "id": 11,
+        "at": 1788977100,
+        "boot": 1,
+        "uptime": 36000,
+        "mv": 3900,
+        "percent": 80,
+        "charge": 0,
+        "context": 0,
+        "reason": 0
+      },
+      {
+        "id": 12,
+        "at": 1788980700,
+        "boot": 1,
+        "uptime": 39600,
+        "mv": 3900,
+        "percent": 79,
+        "charge": 0,
+        "context": 0,
+        "reason": 0
+      },
+      {
+        "id": 13,
+        "at": 1788984300,
+        "boot": 1,
+        "uptime": 43200,
+        "mv": 3900,
+        "percent": 78,
+        "charge": 0,
+        "context": 0,
+        "reason": 0
+      },
+      {
+        "id": 14,
+        "at": 1788987900,
+        "boot": 1,
+        "uptime": 46800,
+        "mv": 3900,
+        "percent": 77,
+        "charge": 0,
+        "context": 0,
+        "reason": 0
+      }
+    ],
+    "percent": 4,
+    "now": 1788991500,
+    "context": 0,
+    "available": false
+  },
+  {
+    "name": "two-charge-cycles",
+    "kind": "full",
+    "samples": [
+      {
+        "id": 1,
+        "at": 1788941100,
+        "boot": 1,
+        "uptime": 0,
+        "mv": 3900,
+        "percent": 40,
+        "charge": 0,
+        "context": 0,
+        "reason": 0
+      },
+      {
+        "id": 2,
+        "at": 1788944700,
+        "boot": 1,
+        "uptime": 3600,
+        "mv": 3900,
+        "percent": 40,
+        "charge": 2,
+        "context": 0,
+        "reason": 0
+      },
+      {
+        "id": 3,
+        "at": 1788948300,
+        "boot": 1,
+        "uptime": 7200,
+        "mv": 3900,
+        "percent": 60,
+        "charge": 2,
+        "context": 0,
+        "reason": 0
+      },
+      {
+        "id": 4,
+        "at": 1788951900,
+        "boot": 1,
+        "uptime": 10800,
+        "mv": 3900,
+        "percent": 80,
+        "charge": 3,
+        "context": 0,
+        "reason": 0
+      },
+      {
+        "id": 5,
+        "at": 1788955500,
+        "boot": 1,
+        "uptime": 14400,
+        "mv": 3900,
+        "percent": 100,
+        "charge": 4,
+        "context": 0,
+        "reason": 0
+      },
+      {
+        "id": 6,
+        "at": 1788959100,
+        "boot": 1,
+        "uptime": 18000,
+        "mv": 3900,
+        "percent": 100,
+        "charge": 0,
+        "context": 0,
+        "reason": 0
+      },
+      {
+        "id": 7,
+        "at": 1788962700,
+        "boot": 1,
+        "uptime": 21600,
+        "mv": 3900,
+        "percent": 40,
+        "charge": 2,
+        "context": 0,
+        "reason": 0
+      },
+      {
+        "id": 8,
+        "at": 1788966300,
+        "boot": 1,
+        "uptime": 25200,
+        "mv": 3900,
+        "percent": 60,
+        "charge": 2,
+        "context": 0,
+        "reason": 0
+      },
+      {
+        "id": 9,
+        "at": 1788969900,
+        "boot": 1,
+        "uptime": 28800,
+        "mv": 3900,
+        "percent": 80,
+        "charge": 3,
+        "context": 0,
+        "reason": 0
+      },
+      {
+        "id": 10,
+        "at": 1788973500,
+        "boot": 1,
+        "uptime": 32400,
+        "mv": 3900,
+        "percent": 100,
+        "charge": 4,
+        "context": 0,
+        "reason": 0
+      },
+      {
+        "id": 11,
+        "at": 1788977100,
+        "boot": 1,
+        "uptime": 36000,
+        "mv": 3900,
+        "percent": 100,
+        "charge": 0,
+        "context": 0,
+        "reason": 0
+      }
+    ],
+    "percent": 60,
+    "now": 1788991500,
+    "context": 0,
+    "available": true,
+    "low": 1.6,
+    "high": 2.5
+  },
+  {
+    "name": "partial-charge",
+    "kind": "full",
+    "samples": [
+      {
+        "id": 2,
+        "at": 1788944700,
+        "boot": 1,
+        "uptime": 3600,
+        "mv": 3900,
+        "percent": 40,
+        "charge": 2,
+        "context": 0,
+        "reason": 0
+      },
+      {
+        "id": 3,
+        "at": 1788948300,
+        "boot": 1,
+        "uptime": 7200,
+        "mv": 3900,
+        "percent": 60,
+        "charge": 2,
+        "context": 0,
+        "reason": 0
+      },
+      {
+        "id": 4,
+        "at": 1788951900,
+        "boot": 1,
+        "uptime": 10800,
+        "mv": 3900,
+        "percent": 80,
+        "charge": 3,
+        "context": 0,
+        "reason": 0
+      },
+      {
+        "id": 5,
+        "at": 1788955500,
+        "boot": 1,
+        "uptime": 14400,
+        "mv": 3900,
+        "percent": 100,
+        "charge": 4,
+        "context": 0,
+        "reason": 0
+      }
+    ],
+    "percent": 60,
+    "now": 1788991500,
+    "context": 0,
+    "available": false
+  },
+  {
+    "name": "finishing",
+    "kind": "full",
+    "samples": [
+      {
+        "id": 1,
+        "at": 1788941100,
+        "boot": 1,
+        "uptime": 0,
+        "mv": 3900,
+        "percent": 40,
+        "charge": 0,
+        "context": 0,
+        "reason": 0
+      },
+      {
+        "id": 2,
+        "at": 1788944700,
+        "boot": 1,
+        "uptime": 3600,
+        "mv": 3900,
+        "percent": 40,
+        "charge": 2,
+        "context": 0,
+        "reason": 0
+      },
+      {
+        "id": 3,
+        "at": 1788948300,
+        "boot": 1,
+        "uptime": 7200,
+        "mv": 3900,
+        "percent": 60,
+        "charge": 2,
+        "context": 0,
+        "reason": 0
+      },
+      {
+        "id": 4,
+        "at": 1788951900,
+        "boot": 1,
+        "uptime": 10800,
+        "mv": 3900,
+        "percent": 80,
+        "charge": 3,
+        "context": 0,
+        "reason": 0
+      },
+      {
+        "id": 5,
+        "at": 1788955500,
+        "boot": 1,
+        "uptime": 14400,
+        "mv": 3900,
+        "percent": 100,
+        "charge": 4,
+        "context": 0,
+        "reason": 0
+      },
+      {
+        "id": 6,
+        "at": 1788959100,
+        "boot": 1,
+        "uptime": 18000,
+        "mv": 3900,
+        "percent": 100,
+        "charge": 0,
+        "context": 0,
+        "reason": 0
+      },
+      {
+        "id": 7,
+        "at": 1788962700,
+        "boot": 1,
+        "uptime": 21600,
+        "mv": 3900,
+        "percent": 40,
+        "charge": 2,
+        "context": 0,
+        "reason": 0
+      },
+      {
+        "id": 8,
+        "at": 1788966300,
+        "boot": 1,
+        "uptime": 25200,
+        "mv": 3900,
+        "percent": 60,
+        "charge": 2,
+        "context": 0,
+        "reason": 0
+      },
+      {
+        "id": 9,
+        "at": 1788969900,
+        "boot": 1,
+        "uptime": 28800,
+        "mv": 3900,
+        "percent": 80,
+        "charge": 3,
+        "context": 0,
+        "reason": 0
+      },
+      {
+        "id": 10,
+        "at": 1788973500,
+        "boot": 1,
+        "uptime": 32400,
+        "mv": 3900,
+        "percent": 100,
+        "charge": 4,
+        "context": 0,
+        "reason": 0
+      },
+      {
+        "id": 11,
+        "at": 1788977100,
+        "boot": 1,
+        "uptime": 36000,
+        "mv": 3900,
+        "percent": 100,
+        "charge": 0,
+        "context": 0,
+        "reason": 0
+      }
+    ],
+    "percent": 99,
+    "now": 1788991500,
+    "context": 0,
+    "available": false
+  }
+]

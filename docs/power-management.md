@@ -12,7 +12,7 @@ Sources: [official hardware map](https://github.com/itopinion/zectrix-note4-epd-
 - Preserve charger debounce by polling status pins regularly while awake. Record stable state transitions, clock discontinuities and periodic samples. Battery samples are hourly; charging samples every 15 minutes. Deep-sleep timer sampling must avoid card redraw and return to sleep promptly. Unobserved intervals and cold starts remain explicit boundaries.
 - The device menu shows estimated percentage, voltage and charger/connection state. The app/web console shows the same state, observed charging sessions and a voltage/percentage trend. History is bounded and survives firmware updates; data reset clears it.
 - App/web JavaScript alone derives duration estimates. Sparse/noisy/time-invalid histories display a learning/unavailable explanation. Remaining runtime uses an adequate recent discharge trend and shows a range with its observation span. Time-to-full uses completed observed charging sessions rather than assuming linear charging. No cloud calculation and no invented battery-health metric.
-- One LED owner drives PWM breathing while charging, steady light while full, and off on battery/no-battery/fault. Brief connection, authorization, identify and error signals temporarily override the baseline then return to it. Diagnostics use the same owner. No repeated flashes from status polling.
+- One LED owner drives PWM breathing while charging, off while full and on battery/no-battery/fault. Brief connection, authorization, identify and error signals temporarily override the baseline then return to it. Diagnostics use the same owner. No repeated flashes from status polling.
 - Charge indication may keep the processor awake on external power, while idle management radios still close normally. Battery-powered idle keeps deep sleep. Charge/full pins wake on cable insertion; explicit power-off suppresses automatic wake. PWM is stopped before deep sleep. Do not use a background task that races GPIO writes or keep radios on merely for an LED.
 
 ## Verification boundaries
@@ -27,6 +27,12 @@ Runtime estimates exclude one initial settling hour, then need at least six samp
 
 Fault/no-battery signals briefly flash an error pattern, then go dark. A BLE link or router connection flashes twice; a newly approved client gets one longer pulse. Manual identify flashes three times. Full and charging baseline continue on external power after normal idle radio shutdown. Explicit power-off extinguishes the LED and disables all wake sources.
 
-While full, any debounced physical button press dismisses the steady LED immediately without consuming the normal button gesture. Dismissal remains for this full-charge state; leaving full (including unplugging or charging again), or rebooting, resets it. Temporary connection/identify events still work and return to off after dismissal.
+
 
 During active Wi-Fi management, modem sleep is disabled to reduce interactive TLS/TCP latency. This changes active-session consumption, not idle-timeout or deep-sleep ownership. No battery-life improvement is claimed; session energy remains unmeasured.
+
+## On-device status snapshot
+
+DOWN hold opens the bounded status overlay described in buttons.md. The full-charge steady LED enum, override state and dismissal hook are removed; full detection/history remain for battery reporting. Charging breath and finite event signals are unchanged.
+
+The device now computes a duration only for this requested snapshot from its existing observation history. The C++ estimator uses the browser's conservative gates, checked by shared numeric fixtures. Discharge requires a stable, current-context segment, six hours after discarding initial settling, enough samples and visible decline. Cold starts, clock jumps, stale/flat/charging data and context changes cannot be joined to manufacture a range. Charging needs two complete observed charge curves crossing the current percentage. Invalid, low or insufficient data produces a clear unavailable/charge-needed label. No nominal-capacity or fabricated constant-runtime fallback exists. Formatting uses m/h/d units and avoids claiming a positive lower bound when it is below one unit. Snapshot estimates do not alter or persist history, and are not battery-health measurements. Browser estimates may use another historical context and show that context; the small device panel requires the current one.

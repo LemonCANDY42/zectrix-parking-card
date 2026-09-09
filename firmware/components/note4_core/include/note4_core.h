@@ -53,6 +53,21 @@ private:
   bool armed_, down_, long_sent_ = false, pending_click_ = false;
   uint64_t pressed_ = 0, released_ = 0;
 };
+// Only a DOWN-caused wake may recognize the already-held wake press.
+// Other wake keys keep the standard release-before-gesture suppression.
+class WakeStatusHold {
+public:
+  WakeStatusHold(bool enabled, uint64_t start): enabled_(enabled), start_(start) {}
+  bool update(bool down, uint64_t now) {
+    if (!enabled_) return false;
+    if (!down) { enabled_=false; return false; }
+    if (now>=start_ && now-start_>=2000) {enabled_=false;return true;}
+    return false;
+  }
+private:
+  bool enabled_;
+  uint64_t start_;
+};
 bool network_host_allowed(std::string host, const std::string &address, bool secure = false);
 std::string network_request_error(const std::string &host, const std::string &origin,
                                   const std::string &address, bool secure = false);

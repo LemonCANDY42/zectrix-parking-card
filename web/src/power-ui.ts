@@ -7,7 +7,7 @@ export const powerMarkup=`<section id="power-view" class="view power-view" aria-
   <section class="management-section"><h2>预计可用时长</h2><strong id="power-runtime" class="power-estimate">积累数据中</strong><p id="power-runtime-detail" class="hint">依据历史放电变化估算，到约 5% 电量为止。</p><p id="power-full" class="hint"></p></section></div>
   <section class="management-section"><div class="section-title"><h2>电量趋势</h2><span id="power-count" class="hint"></span></div><div id="power-chart" class="power-chart" role="img" aria-label="电量变化趋势"></div><p class="hint">电量是根据电压估算，接入电源和用电负载变化会影响读数。预测范围供参考，不能代表电池健康度。</p><p id="power-history-status" class="hint" role="status"></p></section>
   <section class="management-section"><h2>最近充电记录</h2><p class="hint">按设备实际观测整理，断电、时间调整或记录缺口会标记为不完整。</p><div id="power-sessions"></div></section>
-  <section class="management-section"><h2>指示灯</h2><div class="led-guide"><p><strong>充电中</strong><span>缓慢呼吸</span></p><p><strong>已充满</strong><span>常亮，按任意键熄灭</span></p><p><strong>电池供电</strong><span>熄灭</span></p></div><p class="hint">连接成功短闪两次，授权成功短亮一次；提示结束后恢复充电灯态；已手动熄灭的满电灯保持关闭。</p><button id="identify">确认这台设备 · 闪灯三次</button><p id="identify-result" class="hint" role="status"></p></section>
+  <section class="management-section"><h2>指示灯</h2><div class="led-guide"><p><strong>充电中</strong><span>缓慢呼吸</span></p><p><strong>已充满</strong><span>熄灭</span></p><p><strong>电池供电</strong><span>熄灭</span></p></div><p class="hint">连接成功短闪两次，授权成功短亮一次；提示结束后恢复充电灯态；已充满时保持熄灭。</p><button id="identify">确认这台设备 · 闪灯三次</button><p id="identify-result" class="hint" role="status"></p></section>
 </section>`;
 const el=(id:string)=>document.getElementById(id)!;
 const text=(id:string,value:string)=>{el(id).textContent=value;};

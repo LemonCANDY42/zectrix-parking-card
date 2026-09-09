@@ -36,6 +36,9 @@ int main() {
   test_gpio[2]=1;test_gpio[1]=1;
   for(int t=2100;t<=4000;t+=100)charge.Tick(t,4200,true);
   assert(charge.Get().full && !charge.Get().charging);
+  const auto full_base=charge.Get().charging?LedBase::Charging:LedBase::Off;
+  assert(led_brightness(full_base,LedEvent::None,0,0)==0);
+  assert(led_brightness(full_base,LedEvent::Connected,700,700)==0);
   test_gpio[1]=0;
   for(int t=4100;t<=6000;t+=100)charge.Tick(t,4180,true);
   assert(!charge.Get().power_present && !charge.Get().full);
@@ -43,11 +46,10 @@ int main() {
   for(int t=6100;t<=8000;t+=100)charge.Tick(t,3900,true);
   assert(charge.Get().fault);
   assert(led_brightness(LedBase::Off,LedEvent::None,0,1500)==0);
-  assert(led_brightness(LedBase::Full,LedEvent::None,0,0)==160);
   assert(led_brightness(LedBase::Charging,LedEvent::None,0,1500)>led_brightness(LedBase::Charging,LedEvent::None,0,0));
   assert(led_brightness(LedBase::Off,LedEvent::Identify,100,100)>0);
   assert(led_brightness(LedBase::Off,LedEvent::Identify,1800,1800)==0);
-  assert(led_brightness(LedBase::Full,LedEvent::Connected,700,700)==160);
+  assert(led_brightness(LedBase::Off,LedEvent::Connected,700,700)==0);
   fs::remove_all(NOTE4_DATA_DIR);
   std::cout<<"Power history recovery/bounds, charger transitions and LED patterns passed\n";
 }

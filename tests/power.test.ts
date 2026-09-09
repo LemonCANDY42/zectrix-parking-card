@@ -45,3 +45,13 @@ it("derives completed charging records and predicts from two observed curves",()
  expect(timeToFull(sessions.slice(0,1),60).available).toBe(false);
  expect(timeToFull(sessions,100).available).toBe(false);
 });
+
+import estimateFixtures from "./fixtures/power-estimates.json";
+it("keeps device and browser forecast fixtures aligned",()=>{
+ for(const fixture of estimateFixtures){
+  const rows=fixture.samples as PowerSample[];
+  const result=fixture.kind==="runtime"?runtimeEstimate(rows,fixture.percent,fixture.now):timeToFull(chargingSessions(rows,fixture.now),fixture.percent);
+  expect(result.available,fixture.name).toBe(fixture.available);
+  if(result.available){expect(result.lowHours).toBeCloseTo(fixture.low!,9);expect(result.highHours).toBeCloseTo(fixture.high!,9);}
+ }
+});

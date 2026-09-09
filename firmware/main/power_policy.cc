@@ -19,7 +19,6 @@ uint8_t led_brightness(LedBase base, LedEvent event, uint64_t elapsed, uint64_t 
       default: break;
     }
   }
-  if (base == LedBase::Full) return 160;
   if (base == LedBase::Off) return 0;
   // Integer eased triangle, 3-second breathing cycle. No CPU PWM bit-banging.
   const auto phase = static_cast<uint32_t>(now % 3000);

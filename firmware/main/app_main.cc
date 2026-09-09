@@ -17,6 +17,8 @@
 #include "clock_screen.h"
 #include "power_history.h"
 #include "power_led.h"
+#include "power_estimate.h"
+#include "status_overlay.h"
 #include "rtc_pcf8563.h"
 #include "zectrix_board.h"
 #include "zectrix_board_config.h"
@@ -63,6 +65,14 @@ static uint64_t claim_expiry = 0;
 static int selected_menu = 0, displayed_revision = -1, partial_count = 0;
 static std::vector<uint8_t> last_frame;
 static bool bw_base = false;
+static uint64_t status_until = 0;
+static std::vector<uint8_t> status_background;
+static bool status_background_card = false;
+static void clear_status_overlay() {
+  status_until=0;
+  status_background.clear();
+}
+
 static const char *menu_entries[] = {
     "Bluetooth management",   "Wi-Fi + Web management",
     "Return to card",         "Sleep now",
@@ -131,7 +141,7 @@ std::string rpc(std::string body, bool ble) {
 static void poll_power() {
   power_snapshot = board.ReadPowerSnapshot();
   const auto &charge = power_snapshot.charge;
-  power_led_base(charge.charging ? LedBase::Charging : charge.full ? LedBase::Full : LedBase::Off);
+  power_led_base(charge.charging ? LedBase::Charging : LedBase::Off);
   const int context = (network_active() ? 1 : 0) | (ble_active() ? 2 : 0);
   const int candidate = int(charge.state) | (context << 4) | (power_snapshot.battery_valid ? 128 : 0);
   const auto now = millis();
@@ -217,7 +227,8 @@ static void recalculate() {
 // Driver shadow is valid only while powered following successful B/W full
 // refresh.
 static bool present_frame(std::vector<uint8_t> frame, bool gray, bool force,
-                          bool card_surface) {
+                          bool card_surface, bool status_surface = false) {
+  if (!status_surface) clear_status_overlay();
   const uint32_t crc = note4::crc32(frame.data(), frame.size());
   const bool unchanged = last_frame == frame && !last_frame.empty();
   if (!force && unchanged) {
@@ -475,15 +486,11 @@ static bool close_management() {
   close_pending = false;
   return true;
 }
-static void refresh_card(bool force) {
+static bool compose_card(std::vector<uint8_t> &frame, bool &gray) {
   auto card = current_card();
-  if (!card) {
-    render_text(
-        {"No cards yet", "Hold OK for menu", "Open management to add a card"});
-    return;
-  }
-  auto frame = unb64(str(card, "frame"));
-  bool gray = str(card, "mode") == "gray";
+  if (!card) return false;
+  frame = unb64(str(card, "frame"));
+  gray = str(card, "mode") == "gray";
   if (auto clock = current_clock(); clock && !gray) {
     auto &canvas = *canvas_buffer;
     memcpy(canvas.data(), frame.data(), frame.size());
@@ -504,6 +511,15 @@ static void refresh_card(bool force) {
       }
     memcpy(frame.data(), canvas.data(), frame.size());
   }
+  return true;
+}
+static void refresh_card(bool force) {
+  std::vector<uint8_t> frame;
+  bool gray=false;
+  if (!compose_card(frame,gray)) {
+    render_text({"No cards yet", "Hold OK for menu", "Open management to add a card"});
+    return;
+  }
   // A retained unchanged card survives deep sleep; controller RAM does not.
   // Any changed frame after wake still establishes a full B/W base first.
   if (!force && visible_card &&
@@ -512,6 +528,63 @@ static void refresh_card(bool force) {
     return;
   }
   present_frame(std::move(frame), gray, force, true);
+}
+static std::string estimate_label(const PowerEstimate &estimate, bool charging) {
+  const auto prefix=ui_translate(charging?"Full: ":"Left: ");
+  if (!estimate.available) {
+    if (estimate.reason==PowerEstimate::Reason::Finishing) return ui_translate("Finishing");
+    return prefix+ui_translate(estimate.reason==PowerEstimate::Reason::Low?"Charge now":
+      estimate.reason==PowerEstimate::Reason::Invalid?"Unavailable":"No data");
+  }
+  double low=estimate.low_hours, high=estimate.high_hours;
+  const char *unit="h";
+  if(high<2) {low*=60;high*=60;unit="m";}
+  else if(high>=48) {low/=24;high/=24;unit="d";}
+  if(high>999) return prefix+ui_translate("Uncertain");
+  char range[32];
+  if(low<1) snprintf(range,sizeof(range),"<1-%d%s",std::max(1,int(std::ceil(high))),unit);
+  else snprintf(range,sizeof(range),"%d-%d%s",int(std::floor(low)),std::max(1,int(std::ceil(high))),unit);
+  return prefix+range;
+}
+static void hide_status_overlay() {
+  if(!status_until) return;
+  auto frame=std::move(status_background);
+  const bool card=status_background_card;
+  status_until=0;
+  if(!frame.empty()) {
+    const bool gray=frame.size()==60000;
+    present_frame(std::move(frame),gray,false,card,true);
+  }
+}
+static void show_status_overlay(bool woke=false, bool idle=false) {
+  if(lifecycle.state!=note4::State::Display) return;
+  if(status_until) {hide_status_overlay();return;}
+  poll_power();
+  auto frame=last_frame;
+  if(frame.empty()) {
+    bool gray=false;
+    if(!compose_card(frame,gray))return;
+  }
+  StatusOverlay view;
+  view.percent=power_snapshot.battery_valid?power_snapshot.battery_percent:-1;
+  view.charge=int(power_snapshot.charge.state);
+  view.woke=woke;view.powered_idle=idle;
+  view.wifi=network_active();view.bluetooth=ble_active();
+  view.scheduled=next_wake>0;view.muted=boolean(settings(),"muted");
+  const bool charging=power_snapshot.charge.charging;
+  const int context=(view.wifi?1:0)|(view.bluetooth?2:0);
+  PowerEstimate estimate;
+  if(power_history.healthy() && power_write_ok) estimate=charging?
+    full_estimate(power_history.readings(),view.percent,epoch()):
+    runtime_estimate(power_history.readings(),view.percent,epoch(),context);
+  view.estimate=estimate_label(estimate,charging);
+  status_background=frame;status_background_card=visible_card;
+  if(!composite_status_overlay(frame,view)) {clear_status_overlay();return;}
+  const bool gray=frame.size()==60000;
+  if(present_frame(std::move(frame),gray,false,false,true)) {
+    status_until=millis()+10000;
+    lifecycle.activity(millis());sampling_wake=false;powered_idle=false;
+  } else clear_status_overlay();
 }
 static void trigger(uint32_t reason, bool explicit_action = false) {
   auto p = current_policy();
@@ -972,6 +1045,11 @@ static void button(int key, note4::Gesture gesture) {
   }
   if (lifecycle.state == note4::State::Management)
     return;
+  if (key==1 && gesture==note4::Gesture::LongPress) {
+    show_status_overlay(false,powered_idle);
+    return;
+  }
+  if(status_until) hide_status_overlay();
   const char *keys[] = {"up", "down", "ok"};
   const char *suffix = gesture == note4::Gesture::Click         ? "click"
                        : gesture == note4::Gesture::DoubleClick ? "double"
@@ -1037,6 +1115,10 @@ static void sleep_device(bool off) {
   esp_deep_sleep_start();
 }
 void run() {
+  const bool down_wake=esp_sleep_get_wakeup_cause()==ESP_SLEEP_WAKEUP_EXT1 &&
+    (esp_sleep_get_ext1_wakeup_status() & (1ULL<<ZECTRIX_BUTTON_DOWN));
+  note4::WakeStatusHold wake_hold(down_wake,millis());
+  bool wake_status_pending=false;
   setenv("TZ", "UTC0", 1);
   tzset();
   requests = xQueueCreate(4, sizeof(Request *));
@@ -1082,7 +1164,11 @@ void run() {
     }
   }
   // Prime the official charger decoder before recording or deciding to sleep.
-  for (int n=0;n<20;++n) {poll_power();vTaskDelay(pdMS_TO_TICKS(100));}
+  for (int n=0;n<20;++n) {
+    poll_power();
+    wake_status_pending |= wake_hold.update(!gpio_get_level(ZECTRIX_BUTTON_DOWN),millis());
+    vTaskDelay(pdMS_TO_TICKS(100));
+  }
   if (board.nfc())
     board.nfc()->PowerOff();
   sampling_wake=esp_sleep_get_wakeup_cause()==ESP_SLEEP_WAKEUP_TIMER &&
@@ -1124,6 +1210,9 @@ void run() {
     auto touched = transport_touch.load();
     if (touched > lifecycle.last_activity_ms)
       lifecycle.activity(touched);
+    wake_status_pending |= wake_hold.update(!gpio_get_level(ZECTRIX_BUTTON_DOWN),now);
+    if(wake_status_pending) {wake_status_pending=false;show_status_overlay(true);}
+    if(status_until && now>=status_until) hide_status_overlay();
     Request *req = nullptr;
     if (xQueueReceive(requests, &req, 0) == pdTRUE) {
       lifecycle.busy++;
@@ -1142,14 +1231,14 @@ void run() {
         changed[i] = now;
       }
       if (now - changed[i] >= 40) {
-        if(stable[i] && !sampled[i]) power_led_dismiss_full();
         stable[i] = sampled[i];
       }
       const bool immediate = lifecycle.state == note4::State::Menu ||
                              lifecycle.state == note4::State::Management;
       const auto gesture=trackers[i].update(!stable[i],now,immediate);
-      if(gesture!=note4::Gesture::None) {sampling_wake=false;powered_idle=false;}
+      if(gesture!=note4::Gesture::None) sampling_wake=false;
       button(i,gesture);
+      if(gesture!=note4::Gesture::None) powered_idle=false;
     }
     ble_tick();
     network_tick();
@@ -1218,7 +1307,7 @@ void run() {
       lifecycle.state = note4::State::Display;
       refresh_card(false);
     }
-    if (!transfers.load() && !lifecycle.busy &&
+    if (!status_until && !transfers.load() && !lifecycle.busy &&
         (sleep_pending || shutdown_pending ||
          (sampling_wake && now>=3000) ||
          (!powered_idle && lifecycle.can_sleep(now, previous_charge)) ||

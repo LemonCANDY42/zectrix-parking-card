@@ -52,7 +52,7 @@ app.innerHTML = `<header><a class="brand" href="#">NOTE4<span>设备控制台</s
   <section class="management-section"><h2>日常操作</h2><div class="device-actions"><button id="time">同步时间</button><button id="parking">记录停车时间</button><button id="refresh">立即更新屏幕</button><button id="clear">清除残影</button><button id="sleep">设备休眠</button></div><p class="hint">立即更新显示已保存的内容；清除残影会完整刷新并闪烁。页面内容相同时，普通更新不会重复刷屏。</p></section>
   <details class="device-diagnostics"><summary>设备检测</summary><div class="device-actions"><button id="diagnostics">基础检测</button><button id="audio">音频检测</button></div><p class="hint">检查 RTC、NFC 与音频硬件。结果不代表完整硬件验收。</p></details>
 </section>
-<section id="settings-view" class="view settings-view" aria-labelledby="settings-title" hidden><div class="view-heading"><div><p class="eyebrow">设备设置</p><h1 id="settings-title">刷新、按键与声音</h1><p class="subtle">调整完成后，使用底部的“保存更改”。</p></div></div><section class="management-section refresh-overview"><h2>刷新管理</h2><p>电子墨水屏会保留画面，无需持续刷新。普通停车牌通常只需保存后更新；显示时钟时再开启自动更新。</p><p id="refresh-summary" class="refresh-summary" aria-live="polite"></p><p id="refresh-next" class="hint"></p></section><div id="settings" class="settings-grid"></div><section class="settings-group button-settings"><h2>按键动作</h2><p class="hint">确认键长按 2 秒固定进入菜单；下键或确认键可唤醒设备。</p><div id="buttons" class="button-grid"></div></section></section>
+<section id="settings-view" class="view settings-view" aria-labelledby="settings-title" hidden><div class="view-heading"><div><p class="eyebrow">设备设置</p><h1 id="settings-title">刷新、按键与声音</h1><p class="subtle">调整完成后，使用底部的“保存更改”。</p></div></div><section class="management-section refresh-overview"><h2>刷新管理</h2><p>电子墨水屏会保留画面，无需持续刷新。普通停车牌通常只需保存后更新；显示时钟时再开启自动更新。</p><p id="refresh-summary" class="refresh-summary" aria-live="polite"></p><p id="refresh-next" class="hint"></p></section><div id="settings" class="settings-grid"></div><section class="settings-group button-settings"><h2>按键动作</h2><p class="hint">确认键长按 2 秒进入菜单；下键长按 2 秒查看右上角状态，10 秒后收起。下键或确认键可唤醒。</p><div id="buttons" class="button-grid"></div></section></section>
 <section id="pages-view" class="view pages-view" aria-label="页面配置" hidden><aside class="card-list"><div class="section-title">我的页面 <span id="count">0 / 8</span></div><div id="cards"></div><label>卡片模板<select id="template"><option value="single">单号码布局</option><option value="blank">空白画布 · 图片排版</option><option value="dual">双手机 · 扫码拨打</option><option value="digital">数字时钟</option><option value="analog">指针时钟</option>${Object.entries(curatedNames).map(([key,name])=>`<option value="${key}">${name}</option>`).join("")}</select></label><button id="add" class="wide">＋ 新建卡片</button><div class="aside-bottom"><button id="import">导入配置</button><button id="export">导出草稿</button></div></aside><section class="workspace"><div class="toolbar"><input id="name" aria-label="页面名称" placeholder="选择或创建页面"><button id="duplicate">复制</button><button id="move">上移</button><button id="delete">删除</button></div><div class="canvas-area"><div class="paper"><canvas id="canvas" width="400" height="300" aria-label="400 × 300 页面预览"></canvas><div id="selection"></div></div><p class="caption">400 × 300 · 拖动组件移动位置，拖动右下角调整大小</p><p id="preview-error" role="alert"></p></div><div id="tools" class="tools"></div></section><aside class="properties"><details open><summary>组件属性</summary><div id="props">选择画布上的组件</div></details><details open><summary>页面显示样式</summary><div id="card-settings"></div></details></aside></section>
 ${powerMarkup}
 </main>
@@ -473,6 +473,7 @@ function drawSettings() {
     sleep: "休眠",
   };
   $("buttons").innerHTML = Object.entries(s.buttons)
+    .filter(([key]) => key !== "down.long")
     .map(
       ([k, v]) =>
         `<label>${esc(k.replace("up", "上键").replace("down", "下键").replace("ok", "确认键").replace(".click", "短按").replace(".double", "双击").replace(".long", "长按"))}<select data-button="${k}">${Object.entries(
@@ -485,6 +486,7 @@ function drawSettings() {
           .join("")}</select></label>`,
     )
     .join("");
+  $("buttons").insertAdjacentHTML("beforeend", '<label>下键长按<span class="hint">查看状态（固定）</span></label>');
   $("buttons")
     .querySelectorAll<HTMLSelectElement>("select")
     .forEach(

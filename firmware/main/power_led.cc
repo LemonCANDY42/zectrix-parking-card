@@ -16,8 +16,6 @@ struct Intent {
   bool stop=false;
 };
 Intent desired;
-LedBase observed_base=LedBase::Off;
-bool full_dismissed=false;
 QueueHandle_t commands=nullptr;
 SemaphoreHandle_t stopped=nullptr;
 void task(void*) {
@@ -65,16 +63,8 @@ void power_led_init() {
   ESP_ERROR_CHECK(xTaskCreate(task,"power_led",2048,nullptr,3,nullptr)==pdPASS ? ESP_OK : ESP_ERR_NO_MEM);
 }
 void power_led_base(LedBase base) {
-  observed_base=base;
-  if(base!=LedBase::Full) full_dismissed=false;
-  if(base==LedBase::Full && full_dismissed) base=LedBase::Off;
   if(desired.base==base) return;
   desired.base=base;xQueueOverwrite(commands,&desired);
-}
-void power_led_dismiss_full() {
-  if(observed_base!=LedBase::Full) return;
-  full_dismissed=true;
-  power_led_base(observed_base);
 }
 void power_led_signal(LedEvent event) {
   desired.event=event;desired.at=esp_timer_get_time()/1000;
