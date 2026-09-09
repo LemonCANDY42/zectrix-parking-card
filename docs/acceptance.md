@@ -102,3 +102,9 @@ App **0.3.0 (5)** installed and launched successfully after the user unlocked th
 Physical charging/full/unplug behavior, LED appearance, battery-side power consumption and predictive accuracy remain unverified. Firmware records observations; estimates execute only in client JavaScript. Four templates are available: daily date/checklist, focus checklist, official MIT lighthouse and mountain artwork.
 
 Post-install serial observation: charge state 4 (full), battery valid, 4148 mV, estimated 100%, history revision 2, saved=1. This confirms decoded status and successful persistence only; LED optical appearance and endurance remain pending.
+
+### Full-charge indicator dismissal
+
+Source `56f4046`: any debounced physical press dismisses the full-charge steady LED without consuming the gesture. Leaving full or rebooting resets dismissal; temporary event flashes return to off while dismissed. Existing native power/lifecycle checks, TypeScript/editor and firmware/App builds passed. Firmware installed with backup/identity/security and three segment hash checks, preserving NVS. Firmware SHA256 `2f3b0c74c4f4bfc967c3c6fe8873781ebf4d47cf7c4c034a2acd2033eb83a081`; shared editor SHA256 `ff7ad6f1ec6649ab52d7a8ae772e21e50a30d55bff312ce8b8038baaefa28137` verified against the built App. App version `0.3.1 (6)`. Physical button-to-light behavior remains pending observation.
+
+App 0.3.1 (6) installed and launched successfully.
