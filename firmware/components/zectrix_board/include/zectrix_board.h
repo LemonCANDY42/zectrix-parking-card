@@ -86,6 +86,8 @@ private:
     std::unique_ptr<AudioCodec> audio_;
     ChargeStatus charge_status_;
     bool audio_started_ = false;
+    int64_t battery_sampled_ms_ = -5000;
+    ZectrixPowerSnapshot cached_power_;
 };
 
 #endif  // ZECTRIX_BOARD_H_

@@ -24,6 +24,7 @@ const notices = await Promise.all(
     "firmware/components/LICENSE.zectrix",
     "firmware/components/licenses/TRMNL_FONT_LICENSE.txt",
     "licenses/NOTE4_UI_FONT_LICENSE.txt",
+    "licenses/NOTE4_ARTWORK_LICENSE.txt",
     "licenses/UNIFONT_LICENSE.txt",
     "licenses/FUSION_PIXEL_FONT_LICENSE.txt",
     "node_modules/qrcode/license",

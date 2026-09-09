@@ -490,3 +490,19 @@ button:disabled { opacity: .45; cursor: default; }
 h1, h2, .brand { font-family: "NOTE4 Heading", "NOTE4 Body", sans-serif; font-weight: 400; }
 h1 { font-size: 24px; }
 h2 { font-size: 24px; }
+
+.power-view { max-width: 1080px; margin: auto; padding:36px 36px 28px; }
+.power-view .hint { font-size:13px;line-height:1.7; }
+.power-view .view-heading > div, .power-cards > section { min-width:0; }
+.power-cards { display:grid;grid-template-columns:1fr 1fr;gap:20px;margin-bottom:20px; }
+.power-number { display:block;font-size:48px;line-height:1.2;margin:18px 0 10px; }
+.power-estimate { display:block;font-size:28px;line-height:1.5;margin:18px 0; }
+.power-chart { min-height:150px;display:grid;align-items:center;color:var(--muted); }
+.power-chart svg { width:100%;max-height:260px; }
+.power-view > .management-section { margin-bottom:20px; }
+.charge-session { padding:14px 0;border-top:1px solid #e5e2dc;display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px; }
+.charge-session p { width:100%;margin:0; }
+.led-guide { display:flex;gap:36px;flex-wrap:wrap; }
+.led-guide p { display:grid;gap:6px; }
+.led-guide span { color:var(--muted); }
+@media(max-width:680px){.power-cards{grid-template-columns:1fr;gap:12px}.power-estimate{font-size:24px}.led-guide{gap:22px}.main-nav{gap:8px;justify-content:space-between}.main-nav button{padding:0 4px;white-space:nowrap}.power-view{padding:26px 20px 20px}}

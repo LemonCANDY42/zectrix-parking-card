@@ -1,3 +1,6 @@
+import {curatedCard,curatedNames} from "./curated-cards";
+import {powerMarkup,updatePowerView,setPowerConnection} from "./power-ui";
+import {parsePowerHistory,chargeNames,type PowerHistory} from "./power";
 import "./style.css";
 import { fontNames, fontMetrics, fontSizes } from "./fonts";
 import { minuteText, parseDailyTimes, refreshSummary } from "./refresh";
@@ -35,9 +38,11 @@ let state = emptyState(),
   status: DeviceStatus | undefined,
   renderVersion = 0,
   editVersion = 0;
+let powerHistory: PowerHistory | undefined;
+let powerHistoryError="";
 const app = document.querySelector<HTMLDivElement>("#app")!;
 app.innerHTML = `<header><a class="brand" href="#">NOTE4<span>设备控制台</span></a><span id="connection">尚未连接设备</span><button id="connect" class="primary">连接设备</button></header>
-<nav class="main-nav" aria-label="主要功能"><button data-view="device-view" aria-current="page">设备管理</button><button data-view="settings-view">设备设置</button><button data-view="pages-view">页面配置</button></nav>
+<nav class="main-nav" aria-label="主要功能"><button data-view="device-view" aria-current="page">设备管理</button><button data-view="settings-view">设备设置</button><button data-view="pages-view">页面配置</button><button data-view="power-view">电池与续航</button></nav>
 <main>
 <section id="device-view" class="view overview" aria-labelledby="device-title">
   <div class="view-heading"><div><p class="eyebrow">设备管理</p><h1 id="device-title">你的 NOTE4</h1><p class="subtle">查看设备状态，管理连接与日常操作。</p></div><button id="read">重新读取设备</button></div>
@@ -47,7 +52,8 @@ app.innerHTML = `<header><a class="brand" href="#">NOTE4<span>设备控制台</s
   <details class="device-diagnostics"><summary>设备检测</summary><div class="device-actions"><button id="diagnostics">基础检测</button><button id="audio">音频检测</button></div><p class="hint">检查 RTC、NFC 与音频硬件。结果不代表完整硬件验收。</p></details>
 </section>
 <section id="settings-view" class="view settings-view" aria-labelledby="settings-title" hidden><div class="view-heading"><div><p class="eyebrow">设备设置</p><h1 id="settings-title">刷新、按键与声音</h1><p class="subtle">调整完成后，使用底部的“保存更改”。</p></div></div><section class="management-section refresh-overview"><h2>刷新管理</h2><p>电子墨水屏会保留画面，无需持续刷新。普通停车牌通常只需保存后更新；显示时钟时再开启自动更新。</p><p id="refresh-summary" class="refresh-summary" aria-live="polite"></p><p id="refresh-next" class="hint"></p></section><div id="settings" class="settings-grid"></div><section class="settings-group button-settings"><h2>按键动作</h2><p class="hint">确认键长按 2 秒固定进入菜单；下键或确认键可唤醒设备。</p><div id="buttons" class="button-grid"></div></section></section>
-<section id="pages-view" class="view pages-view" aria-label="页面配置" hidden><aside class="card-list"><div class="section-title">我的页面 <span id="count">0 / 8</span></div><div id="cards"></div><label>卡片模板<select id="template"><option value="single">单号码布局</option><option value="dual">双手机 · 扫码拨打</option><option value="digital">数字时钟</option><option value="analog">指针时钟</option></select></label><button id="add" class="wide">＋ 新建卡片</button><div class="aside-bottom"><button id="import">导入配置</button><button id="export">导出草稿</button></div></aside><section class="workspace"><div class="toolbar"><input id="name" aria-label="页面名称" placeholder="选择或创建页面"><button id="duplicate">复制</button><button id="move">上移</button><button id="delete">删除</button></div><div class="canvas-area"><div class="paper"><canvas id="canvas" width="400" height="300" aria-label="400 × 300 页面预览"></canvas><div id="selection"></div></div><p class="caption">400 × 300 · 拖动组件移动位置，拖动右下角调整大小</p><p id="preview-error" role="alert"></p></div><div id="tools" class="tools"></div></section><aside class="properties"><details open><summary>组件属性</summary><div id="props">选择画布上的组件</div></details><details open><summary>页面显示样式</summary><div id="card-settings"></div></details></aside></section>
+<section id="pages-view" class="view pages-view" aria-label="页面配置" hidden><aside class="card-list"><div class="section-title">我的页面 <span id="count">0 / 8</span></div><div id="cards"></div><label>卡片模板<select id="template"><option value="single">单号码布局</option><option value="dual">双手机 · 扫码拨打</option><option value="digital">数字时钟</option><option value="analog">指针时钟</option>${Object.entries(curatedNames).map(([key,name])=>`<option value="${key}">${name}</option>`).join("")}</select></label><button id="add" class="wide">＋ 新建卡片</button><div class="aside-bottom"><button id="import">导入配置</button><button id="export">导出草稿</button></div></aside><section class="workspace"><div class="toolbar"><input id="name" aria-label="页面名称" placeholder="选择或创建页面"><button id="duplicate">复制</button><button id="move">上移</button><button id="delete">删除</button></div><div class="canvas-area"><div class="paper"><canvas id="canvas" width="400" height="300" aria-label="400 × 300 页面预览"></canvas><div id="selection"></div></div><p class="caption">400 × 300 · 拖动组件移动位置，拖动右下角调整大小</p><p id="preview-error" role="alert"></p></div><div id="tools" class="tools"></div></section><aside class="properties"><details open><summary>组件属性</summary><div id="props">选择画布上的组件</div></details><details open><summary>页面显示样式</summary><div id="card-settings"></div></details></aside></section>
+${powerMarkup}
 </main>
 <footer class="savebar"><div><strong id="saved">尚未读取设备</strong><small id="displayed">连接后查看屏幕状态</small></div><button id="save" class="primary">保存更改</button></footer>
 <div id="toast" role="status" aria-live="polite"></div>
@@ -95,6 +101,7 @@ async function syncBluetoothConnection() {
   const ready = phase === "ready";
   $<HTMLButtonElement>("authorize").disabled = !ready;
   if (!ready) {
+    setPowerConnection(false);
     $("connection").textContent = phase === "connecting" ? "正在建立蓝牙连接" : "蓝牙未连接";
     $("network-summary").textContent = "蓝牙";
     $("network-detail").textContent = phase === "connecting" ? "正在连接" : "请唤醒设备并重新连接";
@@ -119,6 +126,7 @@ async function run(fn: () => Promise<void>) {
     await fn();
   } catch (e) {
     if (isNative()) await syncBluetoothConnection().catch(() => {});
+    else if(e instanceof TypeError || e instanceof DOMException) setPowerConnection(false);
     const message = e instanceof Error ? e.message : String(e);
     if ($<HTMLDialogElement>("auth").open) $("auth-hint").textContent = message;
     else toast(message);
@@ -147,13 +155,15 @@ function changed() {
 let statusReceivedAt = 0;
 function showStatus(s: DeviceStatus) {
   status = s;
+  setPowerConnection(true);
   statusReceivedAt = Date.now();
   updateRefreshSummary();
+  updatePowerView(s,powerHistory,state.settings.timezoneMinutes,powerHistoryError);
   if (!$("pages-view").hidden && card()?.items.some(i=>i.type==="clock")) void preview();
   $("connection").textContent = "设备已连接";
   $("connect").textContent = "重新连接";
   $("battery-summary").textContent = s.batteryValid ? `${s.batteryPercent}%` : "电量未知";
-  $("power-summary").textContent = s.charging ? "正在充电" : s.externalPower ? "外接电源" : "电池供电";
+  $("power-summary").textContent = s.chargeState!==undefined ? chargeNames[s.chargeState] : s.charging ? "正在充电" : s.externalPower ? "外接电源" : "电池供电";
   $("network-summary").textContent = isNative() ? "蓝牙" : s.network ? networkModes[s.network.mode] ?? s.network.mode : s.address ? "Wi-Fi" : "蓝牙";
   $("network-detail").textContent = isNative() ? "设备已连接" : s.network ? networkStates[s.network.state] ?? s.network.state : "设备已连接";
   updatePageSummary();
@@ -177,7 +187,19 @@ function showStatus(s: DeviceStatus) {
     s.error || "",
   ].filter(Boolean).join("\n");
 }
+async function readPowerHistory() {
+  if(status?.powerHistoryRevision===undefined) {
+    powerHistoryError="此固件未提供充电记录，请先更新设备。";
+  } else {
+    try {powerHistory=parsePowerHistory(await request("power.history"));powerHistoryError="";}
+    catch(error){powerHistoryError=error instanceof Error?error.message:String(error);}
+  }
+  updatePowerView(status,powerHistory,state.settings.timezoneMinutes,powerHistoryError);
+}
+$("power-read").onclick=()=>void run(async()=>{showStatus(await request<DeviceStatus>("status"));await readPowerHistory();});
+$("identify").onclick=()=>void run(async()=>{await request("identify");$("identify-result").textContent="闪灯指令已送达，请确认 NOTE4 是否短闪三次。";});
 async function read() {
+  powerHistory=undefined;powerHistoryError="";
   if (dirty && !confirm("重新读取会替换未保存草稿，请先导出。是否继续？"))
     return;
   const incoming = await request<DeviceState>("state.get");
@@ -187,6 +209,7 @@ async function read() {
   selected = "";
   draw();
   showStatus(await request<DeviceStatus>("status"));
+  await readPowerHistory();
 }
 async function preview() {
   const version = ++renderVersion;
@@ -334,7 +357,7 @@ function updateRefreshSummary() {
   $("refresh-summary").textContent = (dirty ? "待保存的设备默认规则：" : "设备默认规则：") + refreshSummary(state.settings, card());
   const cardSummary=document.getElementById("card-refresh-summary");
   if(cardSummary)cardSummary.textContent=(card()?.refresh?"此卡片独立规则：":"继承设备设置：")+refreshSummary(refreshRules(state.settings,card()),card());
-  $("refresh-next").textContent = !status ? "连接后可查看设备计划时间。" : !status.epoch ? "设备时间尚未同步，定时刷新暂不可用。" : status.nextWake ? `设备下次定时检查：${new Date((status.nextWake + state.settings.timezoneMinutes * 60) * 1000).toISOString().slice(5,16).replace("T", " ")}（设备时区；保存新规则后更新）` : "设备当前没有定时检查计划。";
+  $("refresh-next").textContent = !status ? "连接后可查看设备计划时间。" : !status.epoch ? "设备时间尚未同步，定时刷新暂不可用。" : status.nextWake ? `设备下次卡片定时检查：${new Date((status.nextWake + state.settings.timezoneMinutes * 60) * 1000).toISOString().slice(5,16).replace("T", " ")}（设备时区；保存新规则后更新）` : "设备当前没有卡片定时检查计划。";
 }
 function drawSettings() {
   const c = card(),
@@ -476,8 +499,8 @@ $("cards").onclick = (e) => {
 $("add").onclick = () => {
   if (state.cards.length >= 8) return toast("最多 8 张卡片");
   const template=$<HTMLSelectElement>("template").value;
-  const c = template === "dual" ? dualPhoneParkingCard() : template === "digital" || template === "analog" ? clockCard(template) : parkingCard();
-  if(template === "digital" || template === "analog") {c.refresh=copyRefreshRules(state.settings);c.refresh.triggerMask |= 16;}
+  const c = template in curatedNames ? curatedCard(template as keyof typeof curatedNames) : template === "dual" ? dualPhoneParkingCard() : template === "digital" || template === "analog" ? clockCard(template) : parkingCard();
+  if(c.items.some(i=>i.type==="clock")) {c.refresh=copyRefreshRules(state.settings);c.refresh.triggerMask |= 16;}
   state.cards.push(c);
   state.activeId = c.id;
   changed();
@@ -817,6 +840,7 @@ setInterval(() => {
           interaction > reportedInteraction ? "activity" : "status",
         ),
       );
+      if(!$("power-view").hidden && status?.powerHistoryRevision!==powerHistory?.revision) await readPowerHistory();
       reportedInteraction = interaction;
     });
 }, 5000);

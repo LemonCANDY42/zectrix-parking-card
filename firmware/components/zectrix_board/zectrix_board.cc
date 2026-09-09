@@ -334,12 +334,17 @@ bool ZectrixBoard::ReadBattery(uint16_t* voltage_mv, uint8_t* percent) {
 }
 
 ZectrixPowerSnapshot ZectrixBoard::ReadPowerSnapshot() {
-    ZectrixPowerSnapshot result;
-    result.battery_valid = ReadBattery(&result.battery_mv,
-                                       &result.battery_percent);
-    charge_status_.Tick(esp_timer_get_time() / 1000, result.battery_mv,
-                        result.battery_valid);
+    const int64_t now = esp_timer_get_time() / 1000;
+    if (now - battery_sampled_ms_ >= 5000) {
+        cached_power_.battery_valid = ReadBattery(&cached_power_.battery_mv, &cached_power_.battery_percent);
+        battery_sampled_ms_ = now;
+    }
+    // Charger pins need regular polling, independent of ADC cadence.
+    charge_status_.Tick(now, cached_power_.battery_mv, cached_power_.battery_valid);
+    auto result = cached_power_;
     result.charge = charge_status_.Get();
+    result.battery_valid = result.battery_valid && !result.charge.no_battery &&
+        result.battery_mv >= 2000 && result.battery_mv <= 4500;
     return result;
 }
 

@@ -99,3 +99,9 @@ QR properties expose a content-source selector: independent text/link or a phone
 ## Shared fonts, clocks and per-card refresh (2026-09-09)
 
 The shared editor and all card text now use the same pinned Unifont/Fusion Pixel families as device UI. Digital/analog templates, 12-hour mode, date/weekday and elapsed parking time use matching native/browser pixel renderers. Complete card refresh overrides inherit device settings when absent. Parking now starts only through the explicit parking action. See protocol and refresh-management for the schema and lifecycle details. Validation includes native pixel parity, persisted overrides, browser mobile editing and signed device builds. Physical panel/timer acceptance is recorded separately in acceptance.md.
+
+## Battery observations and LED ownership (2026-09-09)
+
+The device owns bounded durable power observations separately from card configuration. The web/iOS editor derives charging sessions and estimates locally. Power state, prediction limitations, GPIO evidence, sampling/wake behavior and the single LED writer are specified in [power management](power-management.md). Native tests exercise production persistence/recovery, official charge decoding and LED pattern behavior; frontend tests reject misleading forecasts. App version is 0.3.0 (5).
+
+The template selector adds editable daily/focus layouts and two MIT-licensed official 400×300 artworks. Community integrations still require adaptation; the current firmware does not run Slate/TRMNL backends or fetch private third-party content.

@@ -15,6 +15,8 @@
 #include "access_screen.h"
 #include "ui_text.h"
 #include "clock_screen.h"
+#include "power_history.h"
+#include "power_led.h"
 #include "rtc_pcf8563.h"
 #include "zectrix_board.h"
 #include "zectrix_board_config.h"
@@ -46,7 +48,7 @@ static nvs_handle_t auth_nvs;
 static std::string admin_token, ap_password, access_code, last_error;
 static NetworkProfiles profiles;
 static bool profiles_healthy = true;
-enum class MenuPage { Root, Networks, Settings, Language };
+enum class MenuPage { Root, Networks, Settings, Language, Power };
 static MenuPage menu_page = MenuPage::Root, network_parent = MenuPage::Root;
 static int selected_network = 0, selected_setting = 0, selected_language = 0;
 static bool bluetooth_screen = false;
@@ -72,6 +74,15 @@ RTC_DATA_ATTR static uint32_t visible_crc = 0;
 RTC_DATA_ATTR static bool visible_card = false;
 RTC_DATA_ATTR static int64_t next_wake = 0, last_interval = 0, last_updated = 0,
                              parked_at = 0;
+RTC_DATA_ATTR static int64_t power_next_sample = 0;
+static PowerHistory power_history;
+static ZectrixPowerSnapshot power_snapshot;
+static uint32_t power_boot = 0;
+static uint64_t power_changed_ms = 0, power_written_ms = 0;
+static int power_candidate = -1;
+static bool power_first = true, power_write_ok = true, power_clock_changed = false;
+static bool sampling_wake = false, powered_idle = false;
+static uint64_t power_view_updated = 0;
 struct Request {
   std::string body, result;
   bool ble;
@@ -116,6 +127,55 @@ std::string rpc(std::string body, bool ble) {
   xSemaphoreTake(request.done, portMAX_DELAY);
   vSemaphoreDelete(request.done);
   return request.result;
+}
+static void poll_power() {
+  power_snapshot = board.ReadPowerSnapshot();
+  const auto &charge = power_snapshot.charge;
+  power_led_base(charge.charging ? LedBase::Charging : charge.full ? LedBase::Full : LedBase::Off);
+  const int context = (network_active() ? 1 : 0) | (ble_active() ? 2 : 0);
+  const int candidate = int(charge.state) | (context << 4) | (power_snapshot.battery_valid ? 128 : 0);
+  const auto now = millis();
+  if (candidate != power_candidate) {
+    power_candidate = candidate;
+    power_changed_ms = now;
+    if (charge.fault || charge.no_battery) power_led_signal(LedEvent::Error);
+  }
+  // A stable observation is required; charger startup/debounce is not a session.
+  if (now - power_changed_ms < 1600 || now - power_written_ms < 1600) return;
+  const auto wall = epoch();
+  const auto &rows = power_history.readings();
+  const auto last = rows.empty() ? nullptr : &rows.back();
+  const bool cold = power_first && esp_sleep_get_wakeup_cause() == ESP_SLEEP_WAKEUP_UNDEFINED;
+  const bool changed = last && (last->charge != int(charge.state) || last->context != context ||
+    (last->percent >= 0) != power_snapshot.battery_valid);
+  const uint32_t interval = charge.full ? 21600 : charge.power_present ? 900 : 3600;
+  const bool due = wall ? !power_next_sample || wall >= power_next_sample : now-power_written_ms >= interval*1000ULL;
+  if (!last || cold || changed || power_clock_changed || due) {
+    PowerReading row;
+    row.epoch=wall;row.session=power_boot;row.uptime=now/1000;
+    row.millivolts=std::min(6000,int(power_snapshot.battery_mv));
+    row.percent=power_snapshot.battery_valid ? power_snapshot.battery_percent : -1;
+    row.charge=int(charge.state);row.context=context;
+    row.reason=power_clock_changed ? PowerReason::ClockChange : cold ? PowerReason::ColdStart : changed ? PowerReason::Transition : PowerReason::Sample;
+    power_write_ok=power_history.append(row);
+    ESP_LOGI(tag,"power state=%d valid=%d mv=%u pct=%u history=%lu saved=%d",int(charge.state),power_snapshot.battery_valid,unsigned(power_snapshot.battery_mv),unsigned(power_snapshot.battery_percent),static_cast<unsigned long>(power_history.revision()),power_write_ok);
+    power_written_ms=now;
+    if (power_write_ok) {
+      power_next_sample=wall ? wall+interval : 0;
+      power_clock_changed=false;power_first=false;
+    }
+  } else power_first=false;
+}
+static const char *charge_label() {
+  switch (power_snapshot.charge.state) {
+    case ChargeStatus::State::kPrecharge: return "Charging / low voltage";
+    case ChargeStatus::State::kConstantCurrent: return "Charging";
+    case ChargeStatus::State::kConstantVoltage: return "Charging / topping off";
+    case ChargeStatus::State::kFull: return "Fully charged";
+    case ChargeStatus::State::kNoBattery: return "No battery detected";
+    case ChargeStatus::State::kFault: return "Charging fault";
+    default: return "On battery";
+  }
 }
 static std::string nvs_string(const char *key) {
   size_t size = 0;
@@ -223,6 +283,10 @@ static void render_text(const std::vector<std::string> &lines, bool main_menu = 
   auto &canvas = *canvas_buffer;
   canvas.Clear();
   ui_text(canvas, 16, 14, "NOTE4 / MANAGER", 2, main_menu ? UiFont::Menu : UiFont::Body);
+  const auto battery_text = power_snapshot.battery_valid ? std::to_string(power_snapshot.battery_percent) + "%" : "--%";
+  ui_text_raw(canvas, 336 - int(battery_text.size()) * 8, 23, battery_text.c_str());
+  canvas.Rect(344, 24, 24, 13);canvas.FillRect(368,28,3,5,true);
+  if(power_snapshot.battery_valid) canvas.FillRect(347,27,18*power_snapshot.battery_percent/100,7,true);
   canvas.Line(16, 51, 384, 51);
   int y = main_menu ? 60 : 66;
   for (const auto &line : lines) {
@@ -237,7 +301,15 @@ static void render_text(const std::vector<std::string> &lines, bool main_menu = 
 }
 static void draw_menu() {
   std::vector<std::string> lines;
-  if (menu_page == MenuPage::Language) {
+  if (menu_page == MenuPage::Power) {
+    char voltage[40];snprintf(voltage,sizeof(voltage),"Voltage: %.3f V",power_snapshot.battery_mv/1000.0);
+    lines = {"Battery status", "Estimated level: " + (power_snapshot.battery_valid ? std::to_string(power_snapshot.battery_percent)+"%" : "--"),
+      voltage,charge_label(),"Bluetooth: " + ble_status(),
+      std::string("Wi-Fi: ") + (network_active() ? "On" : "Off"),
+      power_history.healthy() && power_write_ok ? "History saved on device" : "History storage unavailable",
+      "Forecast: open app or web", "Hold OK for settings"};
+    power_view_updated=millis();
+  } else if (menu_page == MenuPage::Language) {
     const char *entries[] = {"简体中文", "English", "Back"};
     lines.push_back("Language / 语言");
     for (int i = 0; i < 3; ++i)
@@ -247,8 +319,8 @@ static void draw_menu() {
     const std::string entries[] = {
       std::string("Bluetooth: ") + (ble_active() ? "On / turn off" : "Off / turn on"),
       std::string("Wi-Fi: ") + (network_active() ? "On / turn off" : "Off / choose network"),
-      "Language / 语言", "Reset manager data", "Back"};
-    for (int i = 0; i < 5; ++i)
+      "Language / 语言", "Battery status", "Reset manager data", "Back"};
+    for (int i = 0; i < 6; ++i)
       lines.push_back(std::string(i == selected_setting ? "> " : "  ") + entries[i]);
     lines.push_back("Radios turn off during sleep");
   } else if (menu_page == MenuPage::Networks) {
@@ -471,7 +543,7 @@ static void select_card(int direction) {
 }
 static Json status_json() {
   Json result(cJSON_CreateObject());
-  auto power = board.ReadPowerSnapshot();
+  const auto &power = power_snapshot;
   const char *state = lifecycle.state == note4::State::Management ? "management"
                       : lifecycle.state == note4::State::Menu     ? "menu"
                       : lifecycle.state == note4::State::Refreshing
@@ -490,6 +562,13 @@ static Json status_json() {
   cJSON_AddBoolToObject(result.get(), "charging", power.charge.charging);
   cJSON_AddBoolToObject(result.get(), "externalPower",
                         power.charge.power_present);
+  cJSON_AddNumberToObject(result.get(), "chargeState", int(power.charge.state));
+  cJSON_AddBoolToObject(result.get(), "chargeFull", power.charge.full);
+  cJSON_AddBoolToObject(result.get(), "batteryAbsent", power.charge.no_battery);
+  cJSON_AddBoolToObject(result.get(), "chargeFault", power.charge.fault);
+  cJSON_AddBoolToObject(result.get(), "powerHistoryHealthy", power_history.healthy() && power_write_ok);
+  cJSON_AddNumberToObject(result.get(), "powerHistoryRevision", power_history.revision());
+  cJSON_AddNumberToObject(result.get(), "powerNextSample", power_next_sample);
   cJSON_AddBoolToObject(result.get(), "storageHealthy", store.healthy);
   cJSON_AddNumberToObject(result.get(), "epoch", epoch());
   cJSON_AddNumberToObject(result.get(), "parkedAt", parked_at);
@@ -509,9 +588,7 @@ static Json status_json() {
 }
 static Json diagnostics() {
   Json result(cJSON_CreateObject());
-  board.SetPowerLed(true);
-  vTaskDelay(pdMS_TO_TICKS(150));
-  board.SetPowerLed(false);
+  power_led_signal(LedEvent::Identify);
   tm t = {};
   bool rtc = board.rtc() && board.rtc()->GetTime(t);
   cJSON_AddBoolToObject(result.get(), "rtcRead", rtc);
@@ -603,6 +680,7 @@ static std::string handle(const std::string &body, bool) {
       cJSON_AddStringToObject(data.get(), "token", admin_token.c_str());
       claim_id.clear();
       claim_approved = false;
+      power_led_signal(LedEvent::Authorized);
       restore_management_surface();
     }
     return reply(r, std::move(data));
@@ -614,6 +692,8 @@ static std::string handle(const std::string &body, bool) {
         r,
         Json(cJSON_Parse(
             R"({"protocol":1,"model":"NOTE4","width":400,"height":300,"modes":["bw","gray"],"maxCards":8,"maxItems":32,"maxDocumentBytes":786432,"ble":true,"web":true,"ota":false,"audio":"diagnostic","nfc":"diagnostic","upCanWake":false,"hardwareAcceptance":"pending"})")));
+  if (op == "power.history") return reply(r, power_history.json());
+  if (op == "identify") { power_led_signal(LedEvent::Identify); return reply(r, status_json()); }
   if (op == "state.get")
     return reply(r, Json(cJSON_Duplicate(store.state(), true)));
   if (op == "status" || op == "activity")
@@ -649,6 +729,7 @@ static std::string handle(const std::string &body, bool) {
     timeval tv = {};
     tv.tv_sec = (time_t)v->valuedouble;
     settimeofday(&tv, nullptr);
+    power_clock_changed=true;power_next_sample=0;
     tm utc = {};
     gmtime_r(&tv.tv_sec, &utc);
     if (board.rtc())
@@ -738,6 +819,7 @@ static void button(int key, note4::Gesture gesture) {
       if (!close_management()) { reset_confirm = false; render_text({"Transfer in progress", "Hold OK for menu"}); return; }
       std::string error;
       if (store.reset(error)) {
+        power_write_ok=power_history.clear(store.healthy);power_next_sample=0;power_first=true;
         ble_forget();
         admin_token = token_hex(32);
         nvs_save("token", admin_token);
@@ -762,7 +844,7 @@ static void button(int key, note4::Gesture gesture) {
     return;
   }
   if (key == 2 && gesture == note4::Gesture::LongPress) {
-    if (lifecycle.state == note4::State::Menu && menu_page == MenuPage::Language) {
+    if (lifecycle.state == note4::State::Menu && (menu_page == MenuPage::Language || menu_page == MenuPage::Power)) {
       menu_page = MenuPage::Settings;
       draw_menu();
     } else if (lifecycle.state == note4::State::Menu && menu_page == MenuPage::Settings) {
@@ -786,6 +868,7 @@ static void button(int key, note4::Gesture gesture) {
   if (lifecycle.state == note4::State::Menu) {
     if (gesture != note4::Gesture::Click)
       return;
+    if (menu_page == MenuPage::Power) { if(key==2) {menu_page=MenuPage::Settings;draw_menu();} return; }
     if (menu_page == MenuPage::Language) {
       if (key < 2) selected_language = (selected_language + (key == 0 ? -1 : 1) + 3) % 3;
       else if (selected_language == 2) menu_page = MenuPage::Settings;
@@ -799,7 +882,7 @@ static void button(int key, note4::Gesture gesture) {
       return;
     }
     if (menu_page == MenuPage::Settings) {
-      if (key < 2) { selected_setting = (selected_setting + (key == 0 ? -1 : 1) + 5) % 5; draw_menu(); }
+      if (key < 2) { selected_setting = (selected_setting + (key == 0 ? -1 : 1) + 6) % 6; draw_menu(); }
       else if (selected_setting == 0) {
         if (ble_active()) { stop_radio(false); }
         else request_management(NetworkMode::Off);
@@ -809,6 +892,8 @@ static void button(int key, note4::Gesture gesture) {
       } else if (selected_setting == 2) {
         menu_page = MenuPage::Language; selected_language = ui_chinese() ? 0 : 1; draw_menu();
       } else if (selected_setting == 3) {
+        menu_page=MenuPage::Power;draw_menu();
+      } else if (selected_setting == 4) {
         reset_confirm = true;
         render_text({"Reset manager data?", "Deletes custom cards + access",
           "Does NOT restore factory FW", "Hold OK 2s to confirm", "UP/DOWN to cancel"});
@@ -901,12 +986,18 @@ static void sleep_device(bool off) {
     refresh_card(false);
   if (!close_management())
     return;
+  poll_power();
+  if (!off && millis()-power_changed_ms < 1600) return;
+  if (!off && power_snapshot.charge.power_present) {
+    sleep_pending=false;powered_idle=true;lifecycle.state=note4::State::Display;
+    return;
+  }
+  if (!power_led_sleep()) {last_error="indicator_shutdown_failed";return;}
   if (board.nfc())
     board.nfc()->PowerOff();
   zectrix_epd_power_off(epd);
   bw_base = false;
   gpio_set_level(ZECTRIX_AUDIO_PA, 0);
-  board.SetPowerLed(false);
   board.SetAudioPower(false);
   // Never enter level-triggered sleep with the wake button still held.
   while (!gpio_get_level(ZECTRIX_BUTTON_OK) ||
@@ -929,13 +1020,18 @@ static void sleep_device(bool off) {
     rtc_gpio_pullup_en(pin);
     rtc_gpio_pulldown_dis(pin);
   }
-  esp_sleep_enable_ext1_wakeup_io((1ULL << ZECTRIX_BUTTON_OK) |
-                                      (1ULL << ZECTRIX_BUTTON_DOWN),
-                                  ESP_EXT1_WAKEUP_ANY_LOW);
-  int64_t now = epoch();
-  if (next_wake > 0 && now > 0)
-    esp_sleep_enable_timer_wakeup(
-        uint64_t(std::max(int64_t(1), next_wake - now)) * 1000000ULL);
+  for (auto pin : {CHARGE_DETECT_GPIO,CHARGE_FULL_GPIO}) {
+    rtc_gpio_init(pin);rtc_gpio_set_direction(pin,RTC_GPIO_MODE_INPUT_ONLY);
+    rtc_gpio_pullup_dis(pin);rtc_gpio_pulldown_dis(pin);
+  }
+  ESP_ERROR_CHECK(esp_sleep_enable_ext1_wakeup_io((1ULL << ZECTRIX_BUTTON_OK) |
+      (1ULL << ZECTRIX_BUTTON_DOWN) | (1ULL << CHARGE_DETECT_GPIO), ESP_EXT1_WAKEUP_ANY_LOW));
+  ESP_ERROR_CHECK(esp_sleep_enable_ext0_wakeup(CHARGE_FULL_GPIO,1));
+  const int64_t now = epoch();
+  int64_t due=next_wake;
+  if (power_next_sample>0 && (!due || power_next_sample<due)) due=power_next_sample;
+  if (due>0 && now>0) ESP_ERROR_CHECK(esp_sleep_enable_timer_wakeup(
+      uint64_t(std::max(int64_t(1),due-now))*1000000ULL));
   gpio_deep_sleep_hold_en();
   ESP_LOGI(tag, "entering deep sleep; scheduled=%d", next_wake > 0);
   esp_deep_sleep_start();
@@ -969,6 +1065,8 @@ void run() {
   }
   ESP_ERROR_CHECK(board.Init(false));
   store.init();
+  power_history.init(store.healthy);power_boot=esp_random();
+  power_led_init();
   canvas_buffer.reset(new (std::nothrow) ZectrixCanvas);
   clock_buffer.reset(new (std::nothrow) ZectrixCanvas);
   ESP_ERROR_CHECK(canvas_buffer && clock_buffer ? ESP_OK : ESP_ERR_NO_MEM);
@@ -983,8 +1081,12 @@ void run() {
       settimeofday(&tv, nullptr);
     }
   }
+  // Prime the official charger decoder before recording or deciding to sleep.
+  for (int n=0;n<20;++n) {poll_power();vTaskDelay(pdMS_TO_TICKS(100));}
   if (board.nfc())
     board.nfc()->PowerOff();
+  sampling_wake=esp_sleep_get_wakeup_cause()==ESP_SLEEP_WAKEUP_TIMER &&
+    visible_card && (!next_wake || epoch()<next_wake);
   lifecycle.state = note4::State::Display;
   lifecycle.activity(millis());
   lifecycle.powered_management = boolean(settings(), "poweredManagement");
@@ -996,9 +1098,9 @@ void run() {
     lifecycle.state = note4::State::Menu;
     selected_menu = 7;
     menu_page = MenuPage::Settings;
-    selected_setting = 3;
+    selected_setting = 4;
     draw_menu();
-  } else
+  } else if (!sampling_wake)
     refresh_card(false);
   constexpr std::array<gpio_num_t, 3> pins = {
       ZECTRIX_BUTTON_UP, ZECTRIX_BUTTON_DOWN, ZECTRIX_BUTTON_OK};
@@ -1012,10 +1114,11 @@ void run() {
   auto stable = sampled;
   std::array<uint64_t, 3> changed = {0, 0, 0};
   uint32_t shown_pin = 0;
-  auto initial_power = board.ReadPowerSnapshot().charge;
+  auto initial_power = power_snapshot.charge;
   bool previous_charge = initial_power.power_present;
   bool previous_charging = initial_power.charging;
   uint64_t power_checked = millis();
+  bool previous_ble_connected=false, previous_network_ready=false;
   while (true) {
     uint64_t now = millis();
     auto touched = transport_touch.load();
@@ -1027,8 +1130,9 @@ void run() {
       req->result = handle(req->body, req->ble);
       lifecycle.busy--;
       Json operation(cJSON_ParseWithLength(req->body.data(), req->body.size()));
-      if (str(operation.get(), "op") != "status")
-        lifecycle.activity(millis());
+      const auto op=str(operation.get(),"op");
+      if (op != "status" && op != "power.history") lifecycle.activity(millis());
+      sampling_wake=false;powered_idle=false;
       xSemaphoreGive(req->done);
     }
     for (size_t i = 0; i < pins.size(); ++i) {
@@ -1041,10 +1145,17 @@ void run() {
         stable[i] = sampled[i];
       const bool immediate = lifecycle.state == note4::State::Menu ||
                              lifecycle.state == note4::State::Management;
-      button(i, trackers[i].update(!stable[i], now, immediate));
+      const auto gesture=trackers[i].update(!stable[i],now,immediate);
+      if(gesture!=note4::Gesture::None) {sampling_wake=false;powered_idle=false;}
+      button(i,gesture);
     }
     ble_tick();
     network_tick();
+    const bool ble_connected=ble_status()=="Connected";
+    const auto connection=network_status();
+    const bool network_ready=str(connection.get(),"mode")!="hotspot" && str(connection.get(),"state")=="connected";
+    if((ble_connected && !previous_ble_connected) || (network_ready && !previous_network_ready)) power_led_signal(LedEvent::Connected);
+    previous_ble_connected=ble_connected;previous_network_ready=network_ready;
     if (open && lifecycle.state == note4::State::Management && !visible_card &&
         claim_id.empty()) {
       auto current_network = network_status();
@@ -1063,8 +1174,9 @@ void run() {
       claim_approved = false;
       restore_management_surface();
     }
-    if (now - power_checked >= 5000) {
-      auto power = board.ReadPowerSnapshot().charge;
+    if (now - power_checked >= 100) {
+      poll_power();
+      auto power = power_snapshot.charge;
       if (power.power_present != previous_charge ||
           power.charging != previous_charging) {
         previous_charge = power.power_present;
@@ -1073,6 +1185,7 @@ void run() {
       }
       power_checked = now;
     }
+    if(menu_page==MenuPage::Power && lifecycle.state==note4::State::Menu && claim_id.empty() && now>=power_view_updated && now-power_view_updated>=15000) draw_menu();
     auto wall = epoch();
     if (next_wake > 0 && wall >= next_wake) {
       if (!note4::quiet_at(current_policy(), wall))
@@ -1105,7 +1218,9 @@ void run() {
     }
     if (!transfers.load() && !lifecycle.busy &&
         (sleep_pending || shutdown_pending ||
-         lifecycle.can_sleep(now, previous_charge))) {
+         (sampling_wake && now>=3000) ||
+         (!powered_idle && lifecycle.can_sleep(now, previous_charge)) ||
+         (powered_idle && !previous_charge))) {
       sleep_device(shutdown_pending);
     }
     vTaskDelay(pdMS_TO_TICKS(20));

@@ -13,7 +13,7 @@ std::string ui_translate(const std::string &text) {
   for (const auto &entry : ui_labels) if (text == entry.first) return entry.second;
   for (const auto &prefix : {std::pair<const char *, const char *>{"> ", "> "}, {"  ", "  "},
        {"Bluetooth: ", "蓝牙："}, {"Wi-Fi: ", "Wi-Fi: "}, {"Status: ", "状态："},
-       {"Access code: ", "访问码："}, {"BLE PIN: ", "配对码："}, {"Key: ", "密码："}}) {
+       {"Access code: ", "访问码："}, {"BLE PIN: ", "配对码："}, {"Key: ", "密码："}, {"Estimated level: ", "估算电量："}, {"Voltage: ", "电池电压："}}) {
     const std::string p = prefix.first;
     if (text.rfind(p, 0) == 0) return std::string(prefix.second) + ui_translate(text.substr(p.size()));
   }

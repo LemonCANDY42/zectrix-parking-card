@@ -1,0 +1,13 @@
+The lighthouse.png and mountain.png assets in web/src/artwork are unmodified
+400 x 300 demonstration artworks from ZECTRIX Lab's official NOTE4 reference.
+Copyright (c) 2026 Zectrix Lab. MIT License; full terms are retained in
+firmware/components/LICENSE.zectrix and included in the shared editor bundle.
+
+Source revision: ca285c98ed0641f86780edb1f5ec77b0335fe649
+Repository: https://github.com/itopinion/zectrix-note4-epd-demo
+Original paths:
+  main/assets/lighthouse_400x300_1bpp.png
+  main/assets/mountain_400x300_16gray.png
+The upstream THIRD_PARTY_NOTICES.md expressly licenses these demonstration
+artworks under MIT. No third-party TRMNL/Slate source or user photographs are
+bundled. The editable daily/focus layouts are NOTE4 manager implementation.
