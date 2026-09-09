@@ -14,15 +14,17 @@ export function phoneLayout(item: Item, measure:(text:string,metrics:Metrics)=>n
     for(const paragraph of (item.text??"").split("\n")) {
       let run="";
       for(const char of paragraph) {
-        if(measure(char,metrics)>width) {fits=false;break;}
+        if(measure(char,metrics)>width) fits=false;
         if(run && measure(run+char,metrics)>width) {lines.push(run);run="";}
         run+=char;
       }
       lines.push(run);
-      if(!fits)break;
+
     }
-    if(fits && metrics.size+(lines.length-1)*lineHeight<=item.h)
-      return {metrics,lineHeight,lines};
+    const requiredHeight=metrics.size+(lines.length-1)*lineHeight;
+    fits = fits && requiredHeight<=item.h;
+    if(fits || item.autoFit===false)
+      return {metrics,lineHeight,lines,fits,requiredHeight};
   }
   throw Error("手机号框太小，无法完整显示；请加宽或加高号码框");
 }

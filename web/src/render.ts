@@ -76,8 +76,10 @@ export async function render(
   previewClock = true,
   timezoneMinutes = 480,
   clockTime?: Partial<ClockTime>,
-): Promise<{ canvas: HTMLCanvasElement; bytes: Uint8Array }> {
+): Promise<{ canvas: HTMLCanvasElement; bytes: Uint8Array; warnings:string[]; phoneSizes:Record<string,number> }> {
   await loadFonts();
+  const warnings:string[]=[];
+  const phoneSizes:Record<string,number>={};
   const canvas = document.createElement("canvas");
   canvas.width = 400;
   canvas.height = 300;
@@ -102,6 +104,12 @@ export async function render(
         ctx.font=`400 ${metrics.size}px "${metrics.family}"`;
         return ctx.measureText(text).width;
       });
+      phoneSizes[i.id]=layout.metrics.size;
+      if(!layout.fits) {
+        const message=`手机号按 ${layout.metrics.size}px 显示，但文本框放不下完整号码；请加宽文本框，或将高度增加至 ${layout.requiredHeight}px，也可选择自动适配。`;
+        if(!previewClock) throw Error(message);
+        warnings.push(message);
+      }
       ctx.font=`400 ${layout.metrics.size}px "${layout.metrics.family}"`;
       ctx.textBaseline="alphabetic";
       layout.lines.forEach((line,index)=>{
@@ -186,5 +194,5 @@ export async function render(
     0,
     0,
   );
-  return { canvas, bytes };
+  return { canvas, bytes, warnings, phoneSizes };
 }

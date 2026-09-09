@@ -121,6 +121,7 @@ bool validate_state(const cJSON *root, std::string &error) {
       if (number(item, "x") + number(item, "w") > 400 ||
           number(item, "y") + number(item, "h") > 300)
         return reject("item_outside_canvas");
+      if (field(item, "autoFit") && (type != "phone" || !cJSON_IsBool(field(item, "autoFit")))) return reject("invalid_phone_fit");
       if (field(item, "fontSize") && !integer(item, "fontSize", 8, 100))
         return reject("invalid_font_size");
       if (field(item, "text") && !cJSON_IsString(field(item, "text")))

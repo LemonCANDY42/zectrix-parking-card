@@ -5,7 +5,7 @@ const measure=(text:string,m:{size:number})=>text.length*m.size/2;
 describe("complete phone rendering",()=>{
   it("fits a prefixed number in an existing dual-phone frame without altering its QR",()=>{
     const c=dualPhoneParkingCard(),p=c.items.find(i=>i.type==="phone")!;
-    p.text="+86 13800138000";
+    p.text="+86 13800138000";p.h=30;p.fontSize=24;
     const layout=phoneLayout(p,measure);
     expect(layout.metrics.size).toBe(16);
     expect(layout.lines).toEqual([p.text]);
@@ -13,6 +13,20 @@ describe("complete phone rendering",()=>{
     expect(measure(layout.lines[0],layout.metrics)+1).toBeLessThanOrEqual(p.w);
     expect(qrPayload(c,c.items.find(i=>i.phoneId===p.id)!)).toBe("tel:+8613800138000");
     expect(p.fontSize).toBe(24);
+  });
+  it("honors a manual size even when the bounds need adjustment",()=>{
+    const p=dualPhoneParkingCard().items.find(i=>i.type==="phone")!;
+    p.autoFit=false;p.fontSize=48;
+    const result=phoneLayout(p,measure);
+    expect(result.metrics.size).toBe(48);
+    expect(result.fits).toBe(false);
+    expect(result.lines.join("")).toBe(p.text);
+    p.h=result.requiredHeight;
+    expect(phoneLayout(p,measure).fits).toBe(true);
+  });
+  it("keeps the new default phone layout at 32 pixels",()=>{
+    const p=dualPhoneParkingCard().items.find(i=>i.type==="phone")!;
+    expect(phoneLayout(p,measure).metrics.size).toBe(32);
   });
   it("preserves explicit lines on the original tall layout",()=>{
     const p=parkingCard().items.find(i=>i.type==="phone")!;

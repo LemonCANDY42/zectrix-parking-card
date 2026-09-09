@@ -92,3 +92,12 @@ it("switches a QR between live phone binding and independent text without a stal
   expect(() => bindQrPhone(card, qr, "missing")).toThrow();
   expect(qr).toEqual(before);
 });
+
+it("validates optional phone fitting mode without changing legacy documents",()=>{
+  const s=emptyState(),c=parkingCard();s.cards=[c];s.activeId=c.id;
+  const phone=c.items.find(i=>i.type==="phone")!;
+  phone.autoFit=false;expect(()=>validate(s)).not.toThrow();
+  (phone as any).autoFit="false";expect(()=>validate(s)).toThrow();
+  delete phone.autoFit;c.items.find(i=>i.type==="text")!.autoFit=true;
+  expect(()=>validate(s)).toThrow();
+});

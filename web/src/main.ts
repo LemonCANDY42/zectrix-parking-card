@@ -236,7 +236,9 @@ async function preview() {
     const result = await render(c, true, state.settings.timezoneMinutes, {now:status?.epoch === 0 ? 0 : status?.epoch ? status.epoch + Math.floor((Date.now()-statusReceivedAt)/1000) : Math.floor(Date.now()/1000),parked:status?.parkedAt??0,updated:status?.updatedAt??0});
     if (version !== renderVersion) return;
     canvas.getContext("2d")!.drawImage(result.canvas, 0, 0);
-    $("preview-error").textContent = "";
+    $("preview-error").textContent = result.warnings.join(" ");
+    const phoneSize=document.querySelector<HTMLElement>("#phone-size-status");
+    if(phoneSize && result.phoneSizes[selected]) phoneSize.textContent=`实际显示：${result.phoneSizes[selected]} px${item()?.autoFit===false?" · 手动字号":" · 自动适配"}`;
   } catch (e) {
     $("preview-error").textContent = String(e);
   }
@@ -283,12 +285,12 @@ function draw() {
 function drawProps() {
   const i = item();
   const phoneParts = splitPhone(i?.text ?? "");
-  const phoneControls = i?.type === "phone" ? `<label>国家／地区区号<select id="phone-region"><option value="" ${!phoneParts.country ? "selected" : ""}>不添加区号 / 手动输入完整号码</option>${phoneRegions.map(r => `<option value="${r.country}" ${phoneParts.country===r.country ? "selected" : ""}>${esc(r.name)} +${r.code}</option>`).join("")}</select></label><label>${phoneParts.country ? "本地手机号" : "手机号"}<input id="phone-local" type="tel" autocomplete="off" value="${esc(phoneParts.local)}" placeholder="输入手机号"></label><p class="hint">选择区号后自动组合完整号码，绑定的拨号二维码同步更新。号码会按文本框自动缩小以完整显示；已有号码不会自动补区号。</p>` : "";
+  const phoneControls = i?.type === "phone" ? `<label>国家／地区区号<select id="phone-region"><option value="" ${!phoneParts.country ? "selected" : ""}>不添加区号 / 手动输入完整号码</option>${phoneRegions.map(r => `<option value="${r.country}" ${phoneParts.country===r.country ? "selected" : ""}>${esc(r.name)} +${r.code}</option>`).join("")}</select></label><label>${phoneParts.country ? "本地手机号" : "手机号"}<input id="phone-local" type="tel" autocomplete="off" value="${esc(phoneParts.local)}" placeholder="输入手机号"></label><p class="hint">选择区号后自动组合完整号码，绑定的拨号二维码同步更新。已有号码不会自动补区号。</p>` : "";
   const phones = card()?.items.filter(candidate => candidate.type === "phone") ?? [];
   const qrControls = i?.type === "qr" ? `<label>二维码内容来源<select id="qr-source"><option value="text" ${!i.phoneId ? "selected" : ""}>自定义文本 / 链接</option><option value="phone" ${i.phoneId ? "selected" : ""} ${!phones.length ? "disabled" : ""}>绑定手机号</option></select></label>${i.phoneId ? `<label>绑定哪个手机号<select id="qr-phone">${phones.map((phone,index) => `<option value="${esc(phone.id)}" ${phone.id === i.phoneId ? "selected" : ""}>手机号 ${index+1} · ${esc(phone.text?.replace(/\s+/g," ") || "未填写")}</option>`).join("")}</select></label><p class="hint">扫码可拨打所选号码。修改号码组件，二维码会自动更新；删除号码组件也会删除此二维码。</p>` : `<label>扫码显示的文本或链接<textarea data-prop="text" rows="4" placeholder="输入说明文字或完整网址">${esc(i.text)}</textarea></label><p class="hint">${phones.length ? "需要扫码拨号？将内容来源改为“绑定手机号”。" : "需要扫码拨号？先添加并填写一个“手机号”组件，再在这里绑定。"}</p>`}` : "";
   $("props").innerHTML = !i
     ? '<p class="hint">点击画布中的组件以编辑</p>'
-    : `<div class="section-title">${names[i.type]}<button id="remove-item">删除</button></div>${qrControls}${i.type === "image" ? `<button id="edit-image" type="button">裁切与风格化 · 更换图片</button><p class="hint">在本地处理图片，再应用到此组件。</p>` : ""}${phoneControls}${i.type === "text" ? `<label>内容<textarea data-prop="text" rows="4">${esc(i.text)}</textarea></label>` : ""}<div class="grid">${(["x", "y", "w", "h"] as const).map((k) => `<label>${{ x: "左边距", y: "上边距", w: "宽度", h: "高度" }[k]}<input type="number" data-prop="${k}" value="${i[k]}" min="${k === "x" || k === "y" ? 0 : 1}" max="400"></label>`).join("")}</div>${["text", "phone", "clock"].includes(i.type) ? `<label>字体<select data-prop="font">${Object.entries(fontNames).map(([value,label])=>`<option value="${value}" ${(i.font??"unifont")===value?"selected":""}>${label}</option>`).join("")}</select></label><label>字号<select data-prop="fontSize">${fontSizes(i.font).map(size=>`<option value="${size}" ${fontMetrics(i).size===size?"selected":""}>${size} px</option>`).join("")}</select></label><p class="hint">使用原生点阵或整数倍字号，预览与屏幕字形一致。</p>` : ""}${["text", "phone"].includes(i.type) ? `<label><input type="checkbox" data-prop="bold" ${i.bold ? "checked" : ""}> 粗体</label>` : ""}${i.type === "rect" ? `<label><input type="checkbox" data-prop="fill" ${i.fill ? "checked" : ""}> 实心</label>` : ""}${
+    : `<div class="section-title">${names[i.type]}<button id="remove-item">删除</button></div>${qrControls}${i.type === "image" ? `<button id="edit-image" type="button">裁切与风格化 · 更换图片</button><p class="hint">在本地处理图片，再应用到此组件。</p>` : ""}${phoneControls}${i.type === "phone" ? `<label>号码字号模式<select data-prop="autoFit"><option value="true" ${i.autoFit!==false?"selected":""}>自动适配文本框</option><option value="false" ${i.autoFit===false?"selected":""}>手动字号</option></select></label><p class="hint" id="phone-size-status"></p><p class="hint">调整字号会切换到手动模式；空间不足时提示调整文本框，不再自动缩小。</p>` : ""}${i.type === "text" ? `<label>内容<textarea data-prop="text" rows="4">${esc(i.text)}</textarea></label>` : ""}<div class="grid">${(["x", "y", "w", "h"] as const).map((k) => `<label>${{ x: "左边距", y: "上边距", w: "宽度", h: "高度" }[k]}<input type="number" data-prop="${k}" value="${i[k]}" min="${k === "x" || k === "y" ? 0 : 1}" max="400"></label>`).join("")}</div>${["text", "phone", "clock"].includes(i.type) ? `<label>字体<select data-prop="font">${Object.entries(fontNames).map(([value,label])=>`<option value="${value}" ${(i.font??"unifont")===value?"selected":""}>${label}</option>`).join("")}</select></label><label>字号<select data-prop="fontSize">${fontSizes(i.font).map(size=>`<option value="${size}" ${fontMetrics(i).size===size?"selected":""}>${size} px</option>`).join("")}</select></label><p class="hint">使用原生点阵或整数倍字号，预览与屏幕字形一致。</p>` : ""}${["text", "phone"].includes(i.type) ? `<label><input type="checkbox" data-prop="bold" ${i.bold ? "checked" : ""}> 粗体</label>` : ""}${i.type === "rect" ? `<label><input type="checkbox" data-prop="fill" ${i.fill ? "checked" : ""}> 实心</label>` : ""}${
         i.type === "clock"
           ? `<label>显示<select data-prop="format">${Object.entries({
               time: "时间",
@@ -322,7 +324,8 @@ function drawProps() {
               : el instanceof HTMLInputElement && el.type === "number"
                 ? Math.round(Number(el.value))
                 : el.value;
-          Object.assign(target, { [key]: key === "fontSize" ? Number(value) : value });
+          Object.assign(target, { [key]: key === "fontSize" ? Number(value) : key === "autoFit" ? value === "true" : value });
+          if (target.type === "phone" && key === "fontSize") target.autoFit=false;
           if (key === "font") target.fontSize = fontMetrics(target).size;
           if (key === "format" && !["time","datetime"].includes(String(value))) delete target.clockStyle;
           target.w = Math.max(1, Math.min(400, target.w));

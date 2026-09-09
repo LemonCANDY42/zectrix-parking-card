@@ -17,6 +17,7 @@ export interface Item {
   src?: string;
   phoneId?: string;
   fontSize?: number;
+  autoFit?: boolean;
   font?: "unifont" | "fusion";
   clockStyle?: "digital" | "analog";
   hour12?: boolean;
@@ -214,7 +215,7 @@ export function dualPhoneParkingCard(): Card {
   ];
   for (const [index, number] of ["13800000000", "13900000000"].entries()) {
     const left = index * 200;
-    const phone: Item = { id: uuid(), type: "phone", x: left + 14, y: 59, w: 180, h: 30, text: number, fontSize: 24, bold: true };
+    const phone: Item = { id: uuid(), type: "phone", x: left + 14, y: 59, w: 180, h: 32, text: number, fontSize: 32, bold: true };
     c.items.push(phone,
       { id: uuid(), type: "qr", x: left + 23, y: 94, w: 154, h: 154, phoneId: phone.id },
       { id: uuid(), type: "text", x: left + 50, y: 258, w: 120, h: 22, text: "扫码拨打电话", fontSize: 16 });
@@ -272,6 +273,7 @@ export function validate(state: DeviceState) {
         i.y + i.h > 300
       )
         throw Error("组件必须位于 400 × 300 画布内");
+      if (i.autoFit !== undefined && (i.type !== "phone" || typeof i.autoFit !== "boolean")) throw Error("号码字号模式无效");
       if (i.phoneId !== undefined) {
         if (i.type !== "qr" || typeof i.phoneId !== "string") throw Error("电话号码关联无效");
         qrPayload(c, i);
