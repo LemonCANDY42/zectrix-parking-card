@@ -4,7 +4,7 @@
 - Slate behavior review: https://github.com/qiujun8023/slate at `cf5b4ffb0b3db09cb44c058b425b77c4fa58d21e`. No source copied.
 - ESP-IDF v5.5.1: `fcae32885b0296b32044cb99ecbdc50d98dddb83`.
 
-Official board, EPD and self-test components are copied under `firmware/components/`. The canvas and ASCII font are a subset of the official demo UI. Board initialization gained an option to suppress the original background button task. Original MIT terms are retained in `firmware/components/LICENSE.zectrix`; font OFL terms are retained in `firmware/components/licenses/TRMNL_FONT_LICENSE.txt`. The web clock bitmap JSON is derived from the same font table.
+Official board, EPD and self-test components are copied under `firmware/components/`. The canvas and ASCII font are a subset of the official demo UI. Board initialization gained an option to suppress the original background button task. Original MIT terms are retained in `firmware/components/LICENSE.zectrix`; font OFL terms are retained in `firmware/components/licenses/TRMNL_FONT_LICENSE.txt`. The legacy demo ASCII table remains in the canvas dependency; current clocks and device labels use the pinned GNU Unifont 17.0.05 and Fusion Pixel 2026.09.01 sources documented in `licenses/NOTE4_UI_FONT_LICENSE.txt`. `generate-ui-font.py` generates matching firmware/web clock subsets; `generate-web-fonts.py` generates complete embedded WOFF2 files for editable text and the console. `generate-clock-trig.py` generates the shared integer trigonometric table for analog clocks.
 
 The repository's own code has no redistribution license granted yet; third-party licenses do not relicense the repository. Build dependencies retain their respective licenses in ESP-IDF, managed components and node_modules.
 

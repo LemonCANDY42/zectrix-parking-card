@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { emptyState, dualPhoneParkingCard, qrPayload, validate } from "../web/src/model";
+import { emptyState, dualPhoneParkingCard, qrPayload, validate, copyRefreshRules, refreshRules, clockCard } from "../web/src/model";
 import { parseDailyTimes, refreshSummary } from "../web/src/refresh";
 import { qrLayout } from "../web/src/render";
 it("derives each dial QR from its own visible phone and rejects broken links", () => {
@@ -37,4 +37,17 @@ it("summarizes only effective automatic rules and cross-midnight quiet time", ()
   expect(refreshSummary(s)).toContain("22:00–07:00");
   s.quietEnd = s.quietStart;
   expect(refreshSummary(s)).not.toContain("暂停");
+});
+
+it("inherits device rules until opted out and round-trips independent per-card schedules",()=>{
+ const state=emptyState(),a=clockCard("digital"),b=clockCard("analog");state.cards=[a,b];state.activeId=a.id;
+ expect(refreshRules(state.settings,a)).toBe(state.settings);
+ a.refresh=copyRefreshRules(state.settings);a.refresh.intervalSeconds=300;a.refresh.dailyMinutes=[480];a.refresh.triggerMask|=16;
+ state.settings.intervalSeconds=900;
+ expect(refreshRules(state.settings,a).intervalSeconds).toBe(300);
+ expect(refreshRules(state.settings,b).intervalSeconds).toBe(900);
+ expect(state.settings.dailyMinutes).toEqual([]);
+ const restored=JSON.parse(JSON.stringify(state));expect(()=>validate(restored)).not.toThrow();
+ a.refresh.intervalSeconds=10;expect(()=>validate(state)).toThrow("刷新间隔");a.refresh.intervalSeconds=300;
+ delete a.refresh;expect(refreshRules(state.settings,a)).toBe(state.settings);
 });

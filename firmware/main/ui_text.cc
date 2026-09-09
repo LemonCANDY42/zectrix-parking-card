@@ -44,10 +44,9 @@ int ui_text_width(const ZectrixCanvas &, const std::string &text, int scale, UiF
   while (*p) width += glyph_for(next(p), font).width * scale;
   return width;
 }
-void ui_text(ZectrixCanvas &canvas, int x, int y, const char *text, int scale, UiFont font) {
+void ui_text_raw(ZectrixCanvas &canvas, int x, int y, const char *text, int scale, UiFont font) {
   if (!text || scale < 1) return;
-  const auto translated = ui_translate(text);
-  auto p = reinterpret_cast<const unsigned char *>(translated.c_str());
+  auto p = reinterpret_cast<const unsigned char *>(text);
   while (*p) {
     const auto &glyph = glyph_for(next(p), font);
     const int height = font == UiFont::Menu ? 12 : 16;
@@ -55,5 +54,10 @@ void ui_text(ZectrixCanvas &canvas, int x, int y, const char *text, int scale, U
       if (glyph.rows[row] & (1u << (15-col))) canvas.FillRect(x+col*scale,y+row*scale,scale,scale,true);
     x += glyph.width * scale;
   }
+}
+void ui_text(ZectrixCanvas &canvas, int x, int y, const char *text, int scale, UiFont font) {
+  if (!text) return;
+  const auto translated = ui_translate(text);
+  ui_text_raw(canvas,x,y,translated.c_str(),scale,font);
 }
 }

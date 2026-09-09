@@ -1,11 +1,15 @@
 import "./style.css";
+import { fontNames, fontMetrics, fontSizes } from "./fonts";
 import { minuteText, parseDailyTimes, refreshSummary } from "./refresh";
 import { profilePayload, networkModes, networkStates, networkErrors, type NetworkProfiles, type ProfileName } from "./network";
 import {
   emptyState,
   parkingCard,
+  clockCard,
   dualPhoneParkingCard,
   bindQrPhone,
+  refreshRules,
+  copyRefreshRules,
   uuid,
   validate,
   parseImport,
@@ -43,7 +47,7 @@ app.innerHTML = `<header><a class="brand" href="#">NOTE4<span>设备控制台</s
   <details class="device-diagnostics"><summary>设备检测</summary><div class="device-actions"><button id="diagnostics">基础检测</button><button id="audio">音频检测</button></div><p class="hint">检查 RTC、NFC 与音频硬件。结果不代表完整硬件验收。</p></details>
 </section>
 <section id="settings-view" class="view settings-view" aria-labelledby="settings-title" hidden><div class="view-heading"><div><p class="eyebrow">设备设置</p><h1 id="settings-title">刷新、按键与声音</h1><p class="subtle">调整完成后，使用底部的“保存更改”。</p></div></div><section class="management-section refresh-overview"><h2>刷新管理</h2><p>电子墨水屏会保留画面，无需持续刷新。普通停车牌通常只需保存后更新；显示时钟时再开启自动更新。</p><p id="refresh-summary" class="refresh-summary" aria-live="polite"></p><p id="refresh-next" class="hint"></p></section><div id="settings" class="settings-grid"></div><section class="settings-group button-settings"><h2>按键动作</h2><p class="hint">确认键长按 2 秒固定进入菜单；下键或确认键可唤醒设备。</p><div id="buttons" class="button-grid"></div></section></section>
-<section id="pages-view" class="view pages-view" aria-label="页面配置" hidden><aside class="card-list"><div class="section-title">我的页面 <span id="count">0 / 8</span></div><div id="cards"></div><label>停车牌模板<select id="template"><option value="single">单号码布局</option><option value="dual">双手机 · 扫码拨打</option></select></label><button id="add" class="wide">＋ 新建停车牌</button><div class="aside-bottom"><button id="import">导入配置</button><button id="export">导出草稿</button></div></aside><section class="workspace"><div class="toolbar"><input id="name" aria-label="页面名称" placeholder="选择或创建页面"><button id="duplicate">复制</button><button id="move">上移</button><button id="delete">删除</button></div><div class="canvas-area"><div class="paper"><canvas id="canvas" width="400" height="300" aria-label="400 × 300 页面预览"></canvas><div id="selection"></div></div><p class="caption">400 × 300 · 拖动组件移动位置，拖动右下角调整大小</p><p id="preview-error" role="alert"></p></div><div id="tools" class="tools"></div></section><aside class="properties"><details open><summary>组件属性</summary><div id="props">选择画布上的组件</div></details><details open><summary>页面显示样式</summary><div id="card-settings"></div></details></aside></section>
+<section id="pages-view" class="view pages-view" aria-label="页面配置" hidden><aside class="card-list"><div class="section-title">我的页面 <span id="count">0 / 8</span></div><div id="cards"></div><label>卡片模板<select id="template"><option value="single">单号码布局</option><option value="dual">双手机 · 扫码拨打</option><option value="digital">数字时钟</option><option value="analog">指针时钟</option></select></label><button id="add" class="wide">＋ 新建卡片</button><div class="aside-bottom"><button id="import">导入配置</button><button id="export">导出草稿</button></div></aside><section class="workspace"><div class="toolbar"><input id="name" aria-label="页面名称" placeholder="选择或创建页面"><button id="duplicate">复制</button><button id="move">上移</button><button id="delete">删除</button></div><div class="canvas-area"><div class="paper"><canvas id="canvas" width="400" height="300" aria-label="400 × 300 页面预览"></canvas><div id="selection"></div></div><p class="caption">400 × 300 · 拖动组件移动位置，拖动右下角调整大小</p><p id="preview-error" role="alert"></p></div><div id="tools" class="tools"></div></section><aside class="properties"><details open><summary>组件属性</summary><div id="props">选择画布上的组件</div></details><details open><summary>页面显示样式</summary><div id="card-settings"></div></details></aside></section>
 </main>
 <footer class="savebar"><div><strong id="saved">尚未读取设备</strong><small id="displayed">连接后查看屏幕状态</small></div><button id="save" class="primary">保存更改</button></footer>
 <div id="toast" role="status" aria-live="polite"></div>
@@ -140,9 +144,12 @@ function changed() {
   updatePageSummary();
   void preview();
 }
+let statusReceivedAt = 0;
 function showStatus(s: DeviceStatus) {
   status = s;
+  statusReceivedAt = Date.now();
   updateRefreshSummary();
+  if (!$("pages-view").hidden && card()?.items.some(i=>i.type==="clock")) void preview();
   $("connection").textContent = "设备已连接";
   $("connect").textContent = "重新连接";
   $("battery-summary").textContent = s.batteryValid ? `${s.batteryPercent}%` : "电量未知";
@@ -191,7 +198,7 @@ async function preview() {
     return;
   }
   try {
-    const result = await render(c, true, state.settings.timezoneMinutes);
+    const result = await render(c, true, state.settings.timezoneMinutes, {now:status?.epoch === 0 ? 0 : status?.epoch ? status.epoch + Math.floor((Date.now()-statusReceivedAt)/1000) : Math.floor(Date.now()/1000),parked:status?.parkedAt??0,updated:status?.updatedAt??0});
     if (version !== renderVersion) return;
     canvas.getContext("2d")!.drawImage(result.canvas, 0, 0);
     $("preview-error").textContent = "";
@@ -244,20 +251,22 @@ function drawProps() {
   const qrControls = i?.type === "qr" ? `<label>二维码内容来源<select id="qr-source"><option value="text" ${!i.phoneId ? "selected" : ""}>自定义文本 / 链接</option><option value="phone" ${i.phoneId ? "selected" : ""} ${!phones.length ? "disabled" : ""}>绑定手机号</option></select></label>${i.phoneId ? `<label>绑定哪个手机号<select id="qr-phone">${phones.map((phone,index) => `<option value="${esc(phone.id)}" ${phone.id === i.phoneId ? "selected" : ""}>手机号 ${index+1} · ${esc(phone.text?.replace(/\s+/g," ") || "未填写")}</option>`).join("")}</select></label><p class="hint">扫码可拨打所选号码。修改号码组件，二维码会自动更新；删除号码组件也会删除此二维码。</p>` : `<label>扫码显示的文本或链接<textarea data-prop="text" rows="4" placeholder="输入说明文字或完整网址">${esc(i.text)}</textarea></label><p class="hint">${phones.length ? "需要扫码拨号？将内容来源改为“绑定手机号”。" : "需要扫码拨号？先添加并填写一个“手机号”组件，再在这里绑定。"}</p>`}` : "";
   $("props").innerHTML = !i
     ? '<p class="hint">点击画布中的组件以编辑</p>'
-    : `<div class="section-title">${names[i.type]}<button id="remove-item">删除</button></div>${qrControls}${["text", "phone"].includes(i.type) ? `<label>内容<textarea data-prop="text" rows="4">${esc(i.text)}</textarea></label>` : ""}<div class="grid">${(["x", "y", "w", "h"] as const).map((k) => `<label>${{ x: "左边距", y: "上边距", w: "宽度", h: "高度" }[k]}<input type="number" data-prop="${k}" value="${i[k]}" min="${k === "x" || k === "y" ? 0 : 1}" max="400"></label>`).join("")}</div>${["text", "phone", "clock"].includes(i.type) ? `<label>字号<input type="number" data-prop="fontSize" value="${i.fontSize ?? 20}" min="8" max="100"></label>` : ""}${["text", "phone"].includes(i.type) ? `<label><input type="checkbox" data-prop="bold" ${i.bold ? "checked" : ""}> 粗体</label>` : ""}${i.type === "rect" ? `<label><input type="checkbox" data-prop="fill" ${i.fill ? "checked" : ""}> 实心</label>` : ""}${
+    : `<div class="section-title">${names[i.type]}<button id="remove-item">删除</button></div>${qrControls}${["text", "phone"].includes(i.type) ? `<label>内容<textarea data-prop="text" rows="4">${esc(i.text)}</textarea></label>` : ""}<div class="grid">${(["x", "y", "w", "h"] as const).map((k) => `<label>${{ x: "左边距", y: "上边距", w: "宽度", h: "高度" }[k]}<input type="number" data-prop="${k}" value="${i[k]}" min="${k === "x" || k === "y" ? 0 : 1}" max="400"></label>`).join("")}</div>${["text", "phone", "clock"].includes(i.type) ? `<label>字体<select data-prop="font">${Object.entries(fontNames).map(([value,label])=>`<option value="${value}" ${(i.font??"unifont")===value?"selected":""}>${label}</option>`).join("")}</select></label><label>字号<select data-prop="fontSize">${fontSizes(i.font).map(size=>`<option value="${size}" ${fontMetrics(i).size===size?"selected":""}>${size} px</option>`).join("")}</select></label><p class="hint">使用原生点阵或整数倍字号，预览与屏幕字形一致。</p>` : ""}${["text", "phone"].includes(i.type) ? `<label><input type="checkbox" data-prop="bold" ${i.bold ? "checked" : ""}> 粗体</label>` : ""}${i.type === "rect" ? `<label><input type="checkbox" data-prop="fill" ${i.fill ? "checked" : ""}> 实心</label>` : ""}${
         i.type === "clock"
           ? `<label>显示<select data-prop="format">${Object.entries({
               time: "时间",
               date: "日期",
               datetime: "日期与时间",
+              weekday: "星期",
+              elapsed: "停车计时（已停多久）",
               parked: "停车时间",
-              updated: "更新时间",
+              updated: "最近保存时间",
             })
               .map(
                 ([v, n]) =>
                   `<option value="${v}" ${i.format === v ? "selected" : ""}>${n}</option>`,
               )
-              .join("")}</select></label>`
+              .join("")}</select></label>${["time","datetime"].includes(i.format??"time")?`<label>时钟样式<select data-prop="clockStyle"><option value="digital" ${i.clockStyle!=="analog"?"selected":""}>数字时钟</option><option value="analog" ${i.clockStyle==="analog"?"selected":""}>指针时钟</option></select></label>`:""}${i.clockStyle!=="analog"&&!["date","weekday","elapsed"].includes(i.format??"time")?`<label><input type="checkbox" data-prop="hour12" ${i.hour12?"checked":""}> 12 小时制（AM / PM）</label>`:""}${["time","parked","updated"].includes(i.format??"time")?`<label><input type="checkbox" data-prop="showDate" ${i.showDate?"checked":""}> 同时显示日期</label>`:""}${i.format!=="weekday"&&i.format!=="elapsed"?`<label><input type="checkbox" data-prop="showWeekday" ${i.showWeekday?"checked":""}> 同时显示星期</label>`:""}<p class="hint">${i.format==="elapsed"?"从设备最近一次“记录停车时间”开始，按分钟计时；未记录时显示 --:--。":i.clockStyle==="analog"?"指针按分钟更新，建议预留至少 120 × 120；日期和星期显示在表盘下方。":"实时时钟按分钟更新，不显示秒。停车时间是记录时刻，最近保存时间是配置保存时刻。"} 需在卡片刷新规则中开启时钟更新。</p>`
           : ""
       }<button id="center">水平居中</button><button id="front">移到顶层</button>`;
   $("props")
@@ -276,7 +285,9 @@ function drawProps() {
               : el instanceof HTMLInputElement && el.type === "number"
                 ? Math.round(Number(el.value))
                 : el.value;
-          Object.assign(target, { [key]: value });
+          Object.assign(target, { [key]: key === "fontSize" ? Number(value) : value });
+          if (key === "font") target.fontSize = fontMetrics(target).size;
+          if (key === "format" && !["time","datetime"].includes(String(value))) delete target.clockStyle;
           target.w = Math.max(1, Math.min(400, target.w));
           target.h = Math.max(1, Math.min(300, target.h));
           target.x = Math.max(0, Math.min(400 - target.w, target.x));
@@ -320,7 +331,9 @@ function drawProps() {
   }
 }
 function updateRefreshSummary() {
-  $("refresh-summary").textContent = (dirty ? "待保存规则：" : "当前规则：") + refreshSummary(state.settings, card());
+  $("refresh-summary").textContent = (dirty ? "待保存的设备默认规则：" : "设备默认规则：") + refreshSummary(state.settings, card());
+  const cardSummary=document.getElementById("card-refresh-summary");
+  if(cardSummary)cardSummary.textContent=(card()?.refresh?"此卡片独立规则：":"继承设备设置：")+refreshSummary(refreshRules(state.settings,card()),card());
   $("refresh-next").textContent = !status ? "连接后可查看设备计划时间。" : !status.epoch ? "设备时间尚未同步，定时刷新暂不可用。" : status.nextWake ? `设备下次定时检查：${new Date((status.nextWake + state.settings.timezoneMinutes * 60) * 1000).toISOString().slice(5,16).replace("T", " ")}（设备时区；保存新规则后更新）` : "设备当前没有定时检查计划。";
 }
 function drawSettings() {
@@ -328,6 +341,15 @@ function drawSettings() {
     s = state.settings;
   $("card-settings").innerHTML =
     `${c ? `<label>显示模式<select id="mode"><option value="bw">黑白</option><option value="gray" ${c.mode === "gray" ? "selected" : ""}>16 灰阶（静态）</option></select></label><label>黑白阈值<input id="threshold" type="range" min="1" max="254" value="${c.threshold}"></label><label><input id="dither" type="checkbox" ${c.dither ? "checked" : ""}> 图片抖动</label>` : ""}`;
+  if (c) {
+    const r=refreshRules(s,c);
+    $("card-settings").insertAdjacentHTML("beforeend",`<h2>这张卡片的刷新规则</h2><label>规则来源<select id="card-refresh-mode"><option value="inherit" ${!c.refresh?"selected":""}>继承设备设置</option><option value="custom" ${c.refresh?"selected":""}>单独配置此卡片</option></select></label><p class="hint">只对当前选用并显示的卡片生效；其他卡片不会在后台轮流刷新。</p><p id="card-refresh-summary" class="hint">${refreshSummary(r,c)}</p>${c.refresh?`<label><input data-card-trigger="2" type="checkbox" ${r.triggerMask&2?"checked":""}> 保存后更新屏幕</label><label>检查间隔（秒，0 为关闭）<input data-card-refresh="intervalSeconds" type="number" min="0" max="86400" value="${r.intervalSeconds}"></label><p class="hint">开启时至少 60 秒。画面未变化时会跳过实际刷新。</p><label>每日指定时刻<input id="card-daily" placeholder="08:00,18:00" value="${r.dailyMinutes.map(minuteText).join(",")}"></label><label><input data-card-trigger="16" type="checkbox" ${r.triggerMask&16?"checked":""}> 每分钟更新时钟与停车计时</label><label><input data-card-trigger="8" type="checkbox" ${r.triggerMask&8?"checked":""}> 充电状态变化时检查</label><label><input data-card-refresh="quietEnabled" type="checkbox" ${r.quietEnabled?"checked":""}> 启用静默时段</label><div class="grid">${(["quietStart","quietEnd"] as const).map(key=>`<label>${key==="quietStart"?"开始":"结束"}<input data-card-minute="${key}" type="time" value="${minuteText(r[key])}"></label>`).join("")}</div><p class="hint">时区继承设备设置。静默时段不阻止手动更新与清除残影。</p>`:""}`);
+    $("card-refresh-mode").onchange=()=>{if($<HTMLSelectElement>("card-refresh-mode").value==="inherit")delete c.refresh;else c.refresh=copyRefreshRules(s);changed();drawSettings();};
+    $("card-settings").querySelectorAll<HTMLInputElement>("[data-card-refresh]").forEach(el=>el.onchange=()=>{Object.assign(c.refresh!,{[el.dataset.cardRefresh!]:el.type==="checkbox"?el.checked:Number(el.value)});changed();});
+    $("card-settings").querySelectorAll<HTMLInputElement>("[data-card-minute]").forEach(el=>el.onchange=()=>{const [h,m]=el.value.split(":").map(Number);Object.assign(c.refresh!,{[el.dataset.cardMinute!]:h*60+m});changed();});
+    $("card-settings").querySelectorAll<HTMLInputElement>("[data-card-trigger]").forEach(el=>el.onchange=()=>{const mask=Number(el.dataset.cardTrigger);c.refresh!.triggerMask=el.checked?c.refresh!.triggerMask|mask:c.refresh!.triggerMask&~mask;changed();});
+    if(c.refresh) $("card-daily").onchange=()=>{const input=$<HTMLInputElement>("card-daily");try{c.refresh!.dailyMinutes=parseDailyTimes(input.value);input.setCustomValidity("");changed();}catch(error){input.setCustomValidity(error instanceof Error?error.message:String(error));input.reportValidity();}};
+  }
   $("settings").innerHTML =
     `<section class="settings-group"><h2>自动刷新</h2>
       <label><input data-trigger="2" type="checkbox" ${s.triggerMask & 2 ? "checked" : ""}> 保存后更新屏幕</label><p class="hint">关闭后只保存内容，需手动点击“立即更新屏幕”。静默时段内保存也不会立即上屏。</p>
@@ -453,7 +475,9 @@ $("cards").onclick = (e) => {
 };
 $("add").onclick = () => {
   if (state.cards.length >= 8) return toast("最多 8 张卡片");
-  const c = $<HTMLSelectElement>("template").value === "dual" ? dualPhoneParkingCard() : parkingCard();
+  const template=$<HTMLSelectElement>("template").value;
+  const c = template === "dual" ? dualPhoneParkingCard() : template === "digital" || template === "analog" ? clockCard(template) : parkingCard();
+  if(template === "digital" || template === "analog") {c.refresh=copyRefreshRules(state.settings);c.refresh.triggerMask |= 16;}
   state.cards.push(c);
   state.activeId = c.id;
   changed();
@@ -509,18 +533,20 @@ $("tools").onclick = (e) => {
       type,
       x: 20,
       y: 20,
-      w: type === "qr" ? 180 : 160,
-      h: type === "line" ? 2 : type === "qr" ? 180 : 50,
+      w: type === "qr" ? 180 : type === "clock" ? 240 : 160,
+      h: type === "line" ? 2 : type === "qr" ? 180 : type === "clock" ? 120 : 50,
       text: type === "qr" ? "tel:13800000000" : "新内容",
-      fontSize: 20,
+      fontSize: type === "clock" ? 32 : 16,
+      font: "unifont",
       format: "time",
       ...(src ? { src } : {}),
     };
     card()!.items.push(i);
-    if (type === "clock") state.settings.triggerMask |= 16;
+    if (type === "clock") { const c=card()!; c.refresh=copyRefreshRules(refreshRules(state.settings,c)); c.refresh.triggerMask |= 16; }
     selected = i.id;
     changed();
     drawProps();
+    if (type === "clock") drawSettings();
   };
   if (type === "image") {
     const input = document.createElement("input");
@@ -598,8 +624,8 @@ paper.onpointercancel = () => {
 };
 $("save").onclick = () => {
   finishFieldEdit();
-  const invalid = $("settings").querySelector<HTMLInputElement>("input:invalid");
-  if (invalid) { showView("settings-view"); invalid.reportValidity(); return; }
+  const invalid = document.querySelector<HTMLInputElement>("#settings input:invalid, #card-settings input:invalid");
+  if (invalid) { showView(invalid.closest("#card-settings") ? "pages-view" : "settings-view"); invalid.reportValidity(); return; }
   void run(async () => {
     const version = editVersion,
       draft = structuredClone(state);
@@ -807,3 +833,5 @@ document.addEventListener(
 document.addEventListener("keydown", () => {
   lastInteraction = Date.now();
 });
+
+setInterval(()=>{if(!busy && document.visibilityState === "visible" && !$("pages-view").hidden && card()?.items.some(i=>i.type==="clock")) void preview();},60000);

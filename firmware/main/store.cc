@@ -61,6 +61,12 @@ static bool integer(const cJSON *j, const char *key, int low, int high) {
          v->valuedouble == v->valueint && v->valueint >= low &&
          v->valueint <= high;
 }
+static bool valid_refresh(const cJSON *s) {
+  if(!cJSON_IsObject(s) || !integer(s,"intervalSeconds",0,86400) || (number(s,"intervalSeconds")>0 && number(s,"intervalSeconds")<60) || !integer(s,"triggerMask",0,31) || !cJSON_IsBool(field(s,"quietEnabled")) || !integer(s,"quietStart",0,1439) || !integer(s,"quietEnd",0,1439)) return false;
+  const auto daily=field(s,"dailyMinutes");if(!cJSON_IsArray(daily)||cJSON_GetArraySize(daily)>24)return false;
+  cJSON *v;cJSON_ArrayForEach(v,daily)if(!cJSON_IsNumber(v)||v->valuedouble!=v->valueint||v->valueint<0||v->valueint>=1440)return false;
+  return true;
+}
 static bool id_ok(const std::string &id) {
   return !id.empty() && id.size() <= 64 &&
          std::all_of(id.begin(), id.end(), [](char c) {
@@ -98,6 +104,7 @@ bool validate_state(const cJSON *root, std::string &error) {
     if (!cJSON_IsArray(items) || cJSON_GetArraySize(items) > 32)
       return reject("max_32_items");
     std::set<std::string> item_ids;
+    if(field(card,"refresh") && !valid_refresh(field(card,"refresh"))) return reject("invalid_card_refresh");
     int clocks = 0;
     cJSON *item;
     cJSON_ArrayForEach(item, items) {
@@ -118,7 +125,9 @@ bool validate_state(const cJSON *root, std::string &error) {
         return reject("invalid_font_size");
       if (field(item, "text") && !cJSON_IsString(field(item, "text")))
         return reject("invalid_text");
-      for (auto key : {"bold", "fill"})
+      if(field(item,"font") && str(item,"font")!="unifont" && str(item,"font")!="fusion") return reject("invalid_font");
+      if(field(item,"clockStyle") && str(item,"clockStyle")!="digital" && str(item,"clockStyle")!="analog") return reject("invalid_clock_style");
+      for (auto key : {"bold", "fill", "hour12", "showDate", "showWeekday"})
         if (field(item, key) && !cJSON_IsBool(field(item, key)))
           return reject("invalid_item_style");
       if (str(item, "text").size() > 2048 || str(item, "src").size() > 180000)
@@ -145,7 +154,7 @@ bool validate_state(const cJSON *root, std::string &error) {
           return reject("one_bw_clock_only");
         auto format = str(item, "format");
         if (format != "time" && format != "date" && format != "datetime" &&
-            format != "parked" && format != "updated")
+            format != "parked" && format != "updated" && format != "weekday" && format != "elapsed")
           return reject("invalid_clock_format");
       }
     }
@@ -327,14 +336,16 @@ bool Store::reset(std::string &error) {
   auto d = defaults();
   return commit(d.get(), number(state_.get(), "revision"), error);
 }
-note4::Policy policy(const cJSON *s, bool clock) {
+note4::Policy policy(const cJSON *settings, bool clock, const cJSON *card) {
+  const cJSON *s=field(card,"refresh");
+  if(!s) s=settings;
   note4::Policy p;
   p.interval_s = number(s, "intervalSeconds");
   p.triggers = number(s, "triggerMask", 7);
   p.quiet_enabled = boolean(s, "quietEnabled");
   p.quiet_start = number(s, "quietStart", 1320);
   p.quiet_end = number(s, "quietEnd", 420);
-  p.timezone_minutes = number(s, "timezoneMinutes", 480);
+  p.timezone_minutes = number(settings, "timezoneMinutes", 480);
   p.has_clock = clock && (p.triggers & note4::Clock);
   cJSON *t;
   cJSON_ArrayForEach(t, field(s, "dailyMinutes"))

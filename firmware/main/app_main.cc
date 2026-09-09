@@ -14,6 +14,7 @@
 #include "nvs_flash.h"
 #include "access_screen.h"
 #include "ui_text.h"
+#include "clock_screen.h"
 #include "rtc_pcf8563.h"
 #include "zectrix_board.h"
 #include "zectrix_board_config.h"
@@ -147,7 +148,7 @@ static note4::Policy current_policy() {
   auto clock = current_clock();
   auto kind = str(clock, "format");
   return policy(settings(), clock && (kind == "time" || kind == "date" ||
-                                      kind == "datetime"));
+                                      kind == "datetime" || kind == "weekday" || kind == "elapsed"), current_card());
 }
 static void recalculate() {
   next_wake = note4::next_due(current_policy(), epoch(), last_interval);
@@ -402,26 +403,6 @@ static bool close_management() {
   close_pending = false;
   return true;
 }
-static std::string clock_text(cJSON *item) {
-  auto kind = str(item, "format", "time");
-  int64_t now = epoch();
-  if (kind == "parked")
-    now = parked_at;
-  if (kind == "updated")
-    now = last_updated;
-  if (!now)
-    return "--:--";
-  time_t local = now + number(settings(), "timezoneMinutes", 480) * 60;
-  tm value = {};
-  gmtime_r(&local, &value);
-  char buf[40];
-  strftime(buf, sizeof(buf),
-           kind == "date"       ? "%Y-%m-%d"
-           : kind == "datetime" ? "%m-%d %H:%M"
-                                : "%H:%M",
-           &value);
-  return buf;
-}
 static void refresh_card(bool force) {
   auto card = current_card();
   if (!card) {
@@ -440,8 +421,10 @@ static void refresh_card(bool force) {
     // Clock uses a bounded raster overlay, clipped to its reserved rectangle.
     auto &overlay = *clock_buffer;
     overlay.Clear();
-    overlay.Text(0, 0, clock_text(clock).c_str(),
-                 number(clock, "fontSize", 16) >= 30 ? 2 : 1);
+    ClockStyle style;
+    style.format=str(clock,"format","time");style.style=str(clock,"clockStyle","digital");style.font=str(clock,"font","unifont");
+    style.font_size=number(clock,"fontSize",16);style.hour12=boolean(clock,"hour12");style.show_date=boolean(clock,"showDate");style.show_weekday=boolean(clock,"showWeekday");
+    draw_clock(overlay,w,h,style,{epoch(),parked_at,last_updated,number(settings(),"timezoneMinutes",480)});
     for (int dy = 0; dy < h; ++dy)
       for (int dx = 0; dx < w; ++dx) {
         bool black = !(overlay.data()[dy * 50 + dx / 8] & (0x80 >> (dx % 8)));
@@ -480,6 +463,7 @@ static void select_card(int direction) {
       cJSON_CreateString(str(cJSON_GetArrayItem(cards, target), "id").c_str()));
   std::string error;
   if (store.commit(copy.get(), number(store.state(), "revision"), error)) {
+    last_interval = epoch();
     trigger(note4::Button, true);
     recalculate();
   } else
@@ -508,6 +492,8 @@ static Json status_json() {
                         power.charge.power_present);
   cJSON_AddBoolToObject(result.get(), "storageHealthy", store.healthy);
   cJSON_AddNumberToObject(result.get(), "epoch", epoch());
+  cJSON_AddNumberToObject(result.get(), "parkedAt", parked_at);
+  cJSON_AddNumberToObject(result.get(), "updatedAt", last_updated);
   cJSON_AddNumberToObject(result.get(), "nextWake", next_wake);
   cJSON_AddStringToObject(result.get(), "error", last_error.c_str());
   cJSON_AddStringToObject(
@@ -633,14 +619,15 @@ static std::string handle(const std::string &body, bool) {
   if (op == "status" || op == "activity")
     return reply(r, status_json());
   if (op == "state.put") {
+    const auto old_active = str(store.state(), "activeId");
+    const auto old_interval = current_policy().interval_s;
     std::string error;
     if (!store.commit(field(payload, "state"),
                       number(payload, "expectedRevision", -1), error))
       return fail(error);
     lifecycle.powered_management = boolean(settings(), "poweredManagement");
+    if (old_active != str(store.state(), "activeId") || old_interval != current_policy().interval_s) last_interval = epoch();
     last_updated = epoch();
-    if (!parked_at)
-      parked_at = epoch();
     trigger(note4::Saved);
     recalculate();
     return reply(r, status_json());
@@ -667,8 +654,6 @@ static std::string handle(const std::string &body, bool) {
     if (board.rtc())
       board.rtc()->SetTime(utc);
     last_interval = epoch();
-    if (!parked_at)
-      parked_at = epoch();
     recalculate();
     trigger(note4::Clock, true);
     return reply(r, status_json());

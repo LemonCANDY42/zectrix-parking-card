@@ -17,9 +17,14 @@ export interface Item {
   src?: string;
   phoneId?: string;
   fontSize?: number;
+  font?: "unifont" | "fusion";
+  clockStyle?: "digital" | "analog";
+  hour12?: boolean;
+  showDate?: boolean;
+  showWeekday?: boolean;
   bold?: boolean;
   fill?: boolean;
-  format?: "time" | "date" | "datetime" | "parked" | "updated";
+  format?: "time" | "date" | "datetime" | "weekday" | "parked" | "updated" | "elapsed";
 }
 export interface Card {
   id: string;
@@ -29,6 +34,7 @@ export interface Card {
   frame: string;
   threshold: number;
   dither: boolean;
+  refresh?: RefreshRules;
 }
 export type Action =
   | "none"
@@ -38,13 +44,15 @@ export type Action =
   | "clear"
   | "manage"
   | "sleep";
-export interface Settings {
+export interface RefreshRules {
   intervalSeconds: number;
   dailyMinutes: number[];
   triggerMask: number;
   quietEnabled: boolean;
   quietStart: number;
   quietEnd: number;
+}
+export interface Settings extends RefreshRules {
   timezoneMinutes: number;
   poweredManagement: boolean;
   volume: number;
@@ -70,6 +78,8 @@ export interface DeviceStatus {
   externalPower: boolean;
   storageHealthy: boolean;
   epoch: number;
+  parkedAt?: number;
+  updatedAt?: number;
   nextWake: number;
   error: string;
   address: string;
@@ -159,6 +169,12 @@ export function parkingCard(): Card {
   };
 }
 // Linked QR payloads are derived from the displayed phone, never a second copy.
+export function clockCard(style: "digital" | "analog"): Card {
+  return {id:uuid(),name:style==="analog"?"指针时钟":"数字时钟",mode:"bw",frame:"",threshold:160,dither:false,items:[
+    {id:uuid(),type:"text",x:16,y:8,w:368,h:32,text:style==="analog"?"时光 / CLOCK":"今日 / TODAY",font:"fusion",fontSize:24},
+    {id:uuid(),type:"clock",x:16,y:48,w:368,h:236,format:"datetime",clockStyle:style,font:"unifont",fontSize:style==="analog"?16:48,showWeekday:true}
+  ]};
+}
 export function phoneUri(text: string) {
   const number = text.replace(/[ \t\r\n()-]/g, "");
   if (!/^\+?[0-9]{3,20}$/.test(number)) throw Error("电话号码请使用数字，可带国际区号 +");
@@ -226,6 +242,7 @@ export function validate(state: DeviceState) {
       typeof c.dither !== "boolean"
     )
       throw Error("图像阈值或抖动设置不正确");
+    if (c.refresh !== undefined) validateRefreshRules(c.refresh);
     let clocks = 0;
     const itemIds = new Set<string>();
     for (const i of c.items) {
@@ -259,12 +276,14 @@ export function validate(state: DeviceState) {
         throw Error("字号必须为 8–100 的整数");
       if (i.text !== undefined && typeof i.text !== "string")
         throw Error("组件内容必须是文字");
-      for (const key of ["bold", "fill"] as const)
+      if (i.font !== undefined && !["unifont", "fusion"].includes(i.font)) throw Error("不支持的字体");
+      if (i.clockStyle !== undefined && !["digital", "analog"].includes(i.clockStyle)) throw Error("时钟样式不正确");
+      for (const key of ["bold", "fill", "hour12", "showDate", "showWeekday"] as const)
         if (i[key] !== undefined && typeof i[key] !== "boolean")
           throw Error("组件样式不正确");
       if (
         i.type === "clock" &&
-        !["time", "date", "datetime", "parked", "updated"].includes(
+        !["time", "date", "datetime", "weekday", "parked", "updated", "elapsed"].includes(
           i.format ?? "",
         )
       )
@@ -343,4 +362,15 @@ export function parseImport(text: string): DeviceState {
   const value = JSON.parse(text) as DeviceState;
   validate(value);
   return value;
+}
+
+export function validateRefreshRules(r: RefreshRules) {
+  if (!r || typeof r !== "object" || Array.isArray(r)) throw Error("卡片刷新规则无效");
+  if (!Number.isInteger(r.intervalSeconds) || r.intervalSeconds < 0 || r.intervalSeconds > 86400 || (r.intervalSeconds > 0 && r.intervalSeconds < 60)) throw Error("刷新间隔须关闭或为 60–86400 秒");
+  if (!Number.isInteger(r.triggerMask) || r.triggerMask < 0 || r.triggerMask > 31 || typeof r.quietEnabled !== "boolean" || ![r.quietStart,r.quietEnd].every(n => Number.isInteger(n) && n >= 0 && n < 1440)) throw Error("刷新触发或静默时段无效");
+  if (!Array.isArray(r.dailyMinutes) || r.dailyMinutes.length > 24 || !r.dailyMinutes.every(n => Number.isInteger(n) && n >= 0 && n < 1440)) throw Error("每日刷新时刻无效");
+}
+export function refreshRules(settings: Settings, card?: Card): RefreshRules { return card?.refresh ?? settings; }
+export function copyRefreshRules(r: RefreshRules): RefreshRules {
+  return {intervalSeconds:r.intervalSeconds,dailyMinutes:[...r.dailyMinutes],triggerMask:r.triggerMask,quietEnabled:r.quietEnabled,quietStart:r.quietStart,quietEnd:r.quietEnd};
 }

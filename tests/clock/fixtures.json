@@ -1,0 +1,11 @@
+[
+ {"name":"midnight12","format":"datetime","hour12":true,"showWeekday":true,"font":"unifont","fontSize":16,"w":240,"h":90,"now":1788883200,"parked":0,"updated":0,"timezone":480},
+ {"name":"fusion24","format":"time","showDate":true,"showWeekday":true,"font":"fusion","fontSize":24,"w":320,"h":110,"now":1788941100,"parked":0,"updated":0,"timezone":480},
+ {"name":"weekday","format":"weekday","font":"unifont","fontSize":32,"w":160,"h":40,"now":1788941100,"parked":0,"updated":0,"timezone":-720},
+ {"name":"elapsed","format":"elapsed","font":"unifont","fontSize":32,"w":240,"h":50,"now":1788941100,"parked":1788847200,"updated":0,"timezone":480},
+ {"name":"no-clock","format":"time","clockStyle":"analog","fontSize":16,"w":150,"h":150,"now":0,"parked":0,"updated":0,"timezone":480},
+ {"name":"analog-date","format":"datetime","clockStyle":"analog","showWeekday":true,"fontSize":16,"w":190,"h":220,"now":1788941100,"parked":0,"updated":0,"timezone":480},
+ {"name":"analog-noon","format":"time","clockStyle":"analog","fontSize":16,"w":151,"h":151,"now":1788941100,"parked":0,"updated":0,"timezone":0},
+ {"name":"parked","format":"parked","hour12":true,"showDate":true,"fontSize":16,"w":220,"h":70,"now":1788941100,"parked":1788847200,"updated":0,"timezone":480},
+ {"name":"updated","format":"updated","font":"fusion","fontSize":36,"w":300,"h":80,"now":1788941100,"parked":0,"updated":1788931200,"timezone":480}
+]

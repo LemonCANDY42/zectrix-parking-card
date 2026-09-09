@@ -21,3 +21,9 @@ Place source fonts in local/fonts using the names in scripts/generate-ui-font.py
 The generator checks source hashes, retains one baseline per font, and rejects
 cell overflow. The subsets include printable ASCII and all firmware labels.
 Unknown characters render as '?' consistently in drawing and measurement.
+
+The shared web/iOS editor embeds complete WOFF2 conversions of these same
+source fonts. scripts/generate-web-fonts.py verifies hashes and preserves font
+metadata and timestamps. CSS aliases NOTE4 Body and NOTE4 Heading select them.
+The card clock uses the generated bitmap subsets for pixel-identical rendering
+on browser and device; editable static text uses the complete fonts.

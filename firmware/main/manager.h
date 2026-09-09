@@ -46,7 +46,7 @@ private:
   bool persist(const std::string &, std::string &);
 };
 bool validate_state(const cJSON *, std::string &error);
-note4::Policy policy(const cJSON *settings, bool has_clock);
+note4::Policy policy(const cJSON *settings, bool has_clock, const cJSON *card = nullptr);
 
 // All persistent/device mutations are serialized by the main task.
 std::string rpc(std::string request, bool encrypted_ble = false);

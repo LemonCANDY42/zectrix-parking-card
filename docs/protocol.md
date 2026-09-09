@@ -61,3 +61,11 @@ Network revisions are independent of card revisions. `network_revision_conflict`
 A QR item may optionally contain `phoneId`, the id of a phone item in the same card. The editor derives its QR payload as `tel:` plus the phone's digits (optional leading +; ASCII whitespace, parentheses and hyphens are removed). Valid targets have 3–20 digits. Both document validators reject missing/non-phone targets and malformed numbers. These QR items do not carry a separately editable payload; plain QR text remains unchanged. The firmware continues displaying the supplied validated raster.
 
 Status adds optional `bluetooth` (Off, Starting, Ready to connect, Pairing, Connected, Bluetooth failed) and `language` (`zh`/`en`). Language is device-local NVS state, independently changed through the physical menu; card imports/exports do not change it.
+
+## Card fonts, clock styles and refresh overrides
+
+Optional `item.font` selects `unifont` (default, 16px cell) or `fusion` (12px cell). Rendering rounds `fontSize` to the nearest positive integer cell scale; existing 8–100 values remain accepted. Static text is rasterized using embedded complete fonts at save time. Existing stored frames keep their old appearance until resaved.
+
+A clock's `format` is `time`, `date`, `datetime`, `weekday`, `parked`, `updated`, or `elapsed`. Optional `clockStyle` is `digital` (default) or `analog` (time/datetime only); booleans `hour12`, `showDate`, `showWeekday` default false. Elapsed output is total hours and two-digit minutes since parking.start. Clock time and weekday use the global fixed timezone offset. `status` includes epoch-second `parkedAt` and `updatedAt` (0 if absent) for preview parity.
+
+Optional `card.refresh` contains all of `intervalSeconds`, `dailyMinutes`, `triggerMask`, `quietEnabled`, `quietStart`, `quietEnd`, with the same bounds as settings. Omission means device-default inheritance; null/partial objects are invalid. Only the active card's effective rules feed the scheduler. The schema remains 1; older firmware rejects new clock formats, so deploy firmware and the shared editor together.

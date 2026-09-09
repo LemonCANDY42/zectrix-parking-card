@@ -56,6 +56,29 @@ int main() {
   cJSON_AddItemToArray(field(linked.get(), "cards"), card.release());
   cJSON_ReplaceItemInObjectCaseSensitive(linked.get(), "activeId", cJSON_CreateString("dual"));
   assert(validate_state(linked.get(), error));
+  auto refresh_card = cJSON_GetArrayItem(field(linked.get(), "cards"),0);
+  auto global_rules = field(linked.get(), "settings");
+  cJSON_ReplaceItemInObjectCaseSensitive(global_rules,"intervalSeconds",cJSON_CreateNumber(900));
+  assert(policy(global_rules,true,refresh_card).interval_s==900);
+  Json rules(cJSON_Parse(R"({"intervalSeconds":300,"dailyMinutes":[480],"triggerMask":23,"quietEnabled":true,"quietStart":1320,"quietEnd":420})"));
+  cJSON_AddItemToObject(refresh_card,"refresh",rules.release());
+  assert(validate_state(linked.get(),error));
+  auto selected_policy=policy(global_rules,true,refresh_card);
+  assert(selected_policy.interval_s==300 && selected_policy.has_clock && selected_policy.timezone_minutes==480 && selected_policy.daily_minutes[0]==480);
+  // Effective card rules drive the production scheduler, including cross-midnight quiet hours.
+  assert(note4::next_due(selected_policy,86400,86400)==86460); // 08:00 local, next clock minute.
+  assert(note4::next_due(selected_policy,136800,136800)==169200); // 22:00 local -> 07:00.
+  auto rule=field(refresh_card,"refresh");
+  cJSON_ReplaceItemInObjectCaseSensitive(rule,"intervalSeconds",cJSON_CreateNumber(10));
+  assert(!validate_state(linked.get(),error) && error=="invalid_card_refresh");
+  cJSON_ReplaceItemInObjectCaseSensitive(rule,"intervalSeconds",cJSON_CreateNumber(300));
+  // Store's durable encoding retains the override and old cards retain inheritance.
+  fs::remove_all(NOTE4_DATA_DIR);fs::create_directories(NOTE4_DATA_DIR);Store per_card;assert(per_card.init());
+  cJSON_ReplaceItemInObjectCaseSensitive(linked.get(),"revision",cJSON_CreateNumber(0));
+  assert(per_card.commit(linked.get(),0,error));Store reload_rules;assert(reload_rules.init());
+  assert(policy(field(reload_rules.state(),"settings"),true,cJSON_GetArrayItem(field(reload_rules.state(),"cards"),0)).interval_s==300);
+  cJSON_DeleteItemFromObjectCaseSensitive(refresh_card,"refresh");
+  assert(policy(global_rules,true,refresh_card).interval_s==900);
   auto items = field(cJSON_GetArrayItem(field(linked.get(), "cards"),0), "items");
   auto phone = cJSON_GetArrayItem(items,0);
   cJSON_ReplaceItemInObjectCaseSensitive(phone, "text", cJSON_CreateString("123;ext=456"));

@@ -7,6 +7,7 @@ await build({
     outDir: "../.tmp/web",
     emptyOutDir: true,
     cssCodeSplit: false,
+    assetsInlineLimit: Infinity,
     rollupOptions: {
       output: {
         inlineDynamicImports: true,
@@ -22,6 +23,9 @@ const notices = await Promise.all(
   [
     "firmware/components/LICENSE.zectrix",
     "firmware/components/licenses/TRMNL_FONT_LICENSE.txt",
+    "licenses/NOTE4_UI_FONT_LICENSE.txt",
+    "licenses/UNIFONT_LICENSE.txt",
+    "licenses/FUSION_PIXEL_FONT_LICENSE.txt",
     "node_modules/qrcode/license",
     "node_modules/dijkstrajs/LICENSE.md",
   ].map((path) => readFile(path, "utf8")),

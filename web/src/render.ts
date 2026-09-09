@@ -1,7 +1,8 @@
 import { qrPayload } from "./model";
 import QRCode from "qrcode";
 import type { Card, Item } from "./model";
-import clockFont from "./clock-font.json";
+import { fontMetrics, loadFonts } from "./fonts";
+import { clockPixels, type ClockTime } from "./clock";
 
 export function packPixels(
   rgba: Uint8ClampedArray,
@@ -69,24 +70,13 @@ function image(src: string): Promise<HTMLImageElement> {
     i.src = src;
   });
 }
-function clock(ctx: CanvasRenderingContext2D, i: Item, text: string) {
-  const scale = (i.fontSize ?? 16) >= 30 ? 2 : 1;
-  let x = i.x;
-  for (const c of text) {
-    const n = Math.max(0, Math.min(94, c.charCodeAt(0) - 32));
-    const width = clockFont.widths[n];
-    for (let y = 0; y < 16; y++)
-      for (let col = 0; col < width; col++)
-        if (clockFont.glyphs[n][y] & (1 << (15 - col)))
-          ctx.fillRect(x + col * scale, i.y + y * scale, scale, scale);
-    x += width * scale;
-  }
-}
 export async function render(
   card: Card,
   previewClock = true,
   timezoneMinutes = 480,
+  clockTime?: Partial<ClockTime>,
 ): Promise<{ canvas: HTMLCanvasElement; bytes: Uint8Array }> {
+  await loadFonts();
   const canvas = document.createElement("canvas");
   canvas.width = 400;
   canvas.height = 300;
@@ -107,21 +97,23 @@ export async function render(
     ctx.fillStyle = "#000";
     ctx.strokeStyle = "#000";
     if (i.type === "text" || i.type === "phone") {
-      const size = i.fontSize ?? 20;
-      ctx.font = `${i.bold ? "700" : "400"} ${size}px "PingFang SC", "Hiragino Sans GB", sans-serif`;
-      ctx.textBaseline = "top";
+      const metrics = fontMetrics(i), size = metrics.size;
+      ctx.font = `400 ${size}px "${metrics.family}"`;
+      ctx.textBaseline = "alphabetic";
       let y = i.y;
       for (const line of (i.text ?? "").split("\n")) {
         let run = "";
         for (const c of line) {
           if (ctx.measureText(run + c).width > i.w && run) {
-            ctx.fillText(run, i.x, y);
+            ctx.fillText(run, i.x, y + metrics.baseline);
+            if (i.bold) ctx.fillText(run, i.x + 1, y + metrics.baseline);
             y += Math.ceil(size * 1.2);
             run = "";
           }
           run += c;
         }
-        ctx.fillText(run, i.x, y);
+        ctx.fillText(run, i.x, y + metrics.baseline);
+            if (i.bold) ctx.fillText(run, i.x + 1, y + metrics.baseline);
         y += Math.ceil(size * 1.2);
       }
     } else if (i.type === "qr") {
@@ -156,17 +148,8 @@ export async function render(
       ctx.fillRect(i.x, i.y, i.w, i.h);
       ctx.fillStyle = "#000";
       if (previewClock) {
-        const date = new Date(Date.now() + timezoneMinutes * 60000);
-        const iso = date.toISOString();
-        const text =
-          i.format === "date"
-            ? iso.slice(0, 10)
-            : i.format === "datetime"
-              ? iso.slice(5, 10) + " " + iso.slice(11, 16)
-              : i.format === "parked" || i.format === "updated"
-                ? "--:--"
-                : iso.slice(11, 16);
-        clock(ctx, i, text);
+        const pixels=clockPixels(i,{now:Math.floor(Date.now()/1000),parked:0,updated:0,timezone:timezoneMinutes,...clockTime});
+        for(let y=0;y<i.h;y++)for(let x=0;x<i.w;x++)if(pixels[y*i.w+x])ctx.fillRect(i.x+x,i.y+y,1,1);
       }
     }
     ctx.restore();

@@ -1,5 +1,6 @@
 :root {
-  font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", sans-serif;
+  font-family: "NOTE4 Body", sans-serif;
+  font-size: 16px;
   color: #292825;
   background: #f5f4f1;
   font-synthesis: none;
@@ -484,3 +485,8 @@ button:disabled { opacity: .45; cursor: default; }
 .refresh-summary { border-left: 3px solid #64715d; padding: 10px 16px; background: #efefe8; }
 .settings-group details { margin: 20px 0; }
 .settings-group summary { cursor: pointer; font-weight: 600; }
+
+/* Shared bundled pixel families keep offline App and browser typography aligned. */
+h1, h2, .brand { font-family: "NOTE4 Heading", "NOTE4 Body", sans-serif; font-weight: 400; }
+h1 { font-size: 24px; }
+h2 { font-size: 24px; }
