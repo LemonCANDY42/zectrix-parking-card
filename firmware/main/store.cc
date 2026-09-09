@@ -123,6 +123,19 @@ bool validate_state(const cJSON *root, std::string &error) {
           return reject("invalid_item_style");
       if (str(item, "text").size() > 2048 || str(item, "src").size() > 180000)
         return reject("item_too_large");
+      if (field(item, "phoneId")) {
+        if (type != "qr" || !cJSON_IsString(field(item, "phoneId"))) return reject("invalid_phone_link");
+        cJSON *phone = nullptr, *candidate;
+        cJSON_ArrayForEach(candidate, items)
+          if (str(candidate, "id") == str(item, "phoneId") && str(candidate, "type") == "phone") phone = candidate;
+        if (!phone) return reject("missing_linked_phone");
+        std::string digits;
+        for (char ch : str(phone, "text")) if (std::string(" \t\r\n()-").find(ch) == std::string::npos) digits += ch;
+        if (!digits.empty() && digits[0] == '+') digits.erase(0,1);
+        if (digits.size() < 3 || digits.size() > 20 ||
+            !std::all_of(digits.begin(), digits.end(), [](char ch) { return ch >= '0' && ch <= '9'; }))
+          return reject("invalid_linked_phone");
+      }
       if (type == "image" &&
           str(item, "src").rfind("data:image/png;base64,", 0) != 0 &&
           str(item, "src").rfind("data:image/jpeg;base64,", 0) != 0)

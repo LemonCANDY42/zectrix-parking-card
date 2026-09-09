@@ -8,11 +8,11 @@ The device menu owns network selection. The same authenticated Web/RPC service i
 | Mobile Wi-Fi (U60 Pro) | Station only | Join the same U60 network; use the DHCP address shown by NOTE4 |
 | Home Wi-Fi (Xiaomi) | Station only | Join the same home LAN; use the DHCP address shown by NOTE4 |
 
-The entry is **Wi-Fi + Web management** in the main device menu. UP/DOWN selects an option; OK selects; a two-second OK hold returns from the network submenu to the main menu. The hotspot remains available as a manual recovery path when router credentials are wrong or unavailable. An unconfigured router profile reports failure without creating a hotspot automatically; Bluetooth management remains available.
+The entry is **Wi-Fi + Web management** in the main device menu. UP/DOWN selects an option; OK selects; a two-second OK hold returns from the network submenu to its parent. The hotspot remains available as a manual recovery path when router credentials are wrong or unavailable. An unconfigured router profile reports failure without creating a hotspot automatically; Bluetooth management remains available.
 
 ## Configure once
 
-1. Open device hotspot: scan **1. Join Wi-Fi**, confirm the network connection, then scan **2. Open manager**. Complete normal device authorization using the displayed access code. Bluetooth management is also available.
+1. Open device hotspot: scan **1. Join Wi-Fi**, confirm the network connection, then scan **2. Open manager**. Complete normal device authorization using the displayed access code. Bluetooth management can be enabled separately from the device menu.
 2. In the shared console, open **设备管理**, then **配置移动与家庭 Wi-Fi**.
 3. Select the mobile or home profile and enter its SSID/password. An empty password preserves the existing password only when the SSID is unchanged. Explicitly select the open-network checkbox for a network without a password.
 4. Save. The current management session is not disconnected. Return to the device menu and select the intended mode to apply it.
@@ -46,3 +46,9 @@ The hotspot screen presents two numbered QR codes with four-module quiet zones i
 ## Browser origin handling
 
 Pages requested under captive-portal or other unrecognized hostnames redirect to the current device IP before loading the editor. RPC still requires an allowed device Host and a matching HTTP Origin when supplied; default port 80 and hostname case are normalized. Opaque/null origins and foreign sites remain rejected. HTTP 403 responses identify the host/origin rejection and include only the request host/origin for troubleshooting; no access code, token or request body is returned.
+
+## Safari and device switches
+
+Management QR codes encode the complete local `http://` URL. The device does not serve HTTPS or supply a trusted TLS certificate. Safari's HTTPS-first navigation or HTTP warning can affect entry; changing the string to HTTPS does not add server TLS. Do not present a browser-warning bypass as an implementation fix. The user reported a first-navigation error but could not recall its text; that exact Safari behavior remains unverified. Apple documents the HTTP warning in its [iPhone guide](https://support.apple.com/en-ie/guide/iphone/iphfba2ed790/ios) and HTTPS-first fallback in [Safari 18.2](https://webkit.org/blog/16301/webkit-features-in-safari-18-2/).
+
+The device's Settings menu exposes current Bluetooth/Wi-Fi on/off controls. Entering a disabled management transport prompts before enabling. Wi-Fi mode changes and radio-off actions refuse to interrupt active transfers; names/passwords are edited through the authenticated Web console. See [buttons](buttons.md).

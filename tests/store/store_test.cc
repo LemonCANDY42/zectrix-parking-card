@@ -50,6 +50,18 @@ int main() {
   Store corrupt;
   assert(!corrupt.init());
   assert(!corrupt.healthy);
+  Json linked(cJSON_Duplicate(candidate.get(), true));
+  Json card(cJSON_Parse(R"({"id":"dual","name":"Dual","mode":"bw","threshold":160,"dither":false,"items":[{"id":"phone","type":"phone","x":0,"y":0,"w":180,"h":32,"text":"+65 8123 4567"},{"id":"qr","type":"qr","x":0,"y":40,"w":154,"h":154,"phoneId":"phone"}]})"));
+  cJSON_AddStringToObject(card.get(), "frame", b64(std::vector<uint8_t>(15000,255)).c_str());
+  cJSON_AddItemToArray(field(linked.get(), "cards"), card.release());
+  cJSON_ReplaceItemInObjectCaseSensitive(linked.get(), "activeId", cJSON_CreateString("dual"));
+  assert(validate_state(linked.get(), error));
+  auto items = field(cJSON_GetArrayItem(field(linked.get(), "cards"),0), "items");
+  auto phone = cJSON_GetArrayItem(items,0);
+  cJSON_ReplaceItemInObjectCaseSensitive(phone, "text", cJSON_CreateString("123;ext=456"));
+  assert(!validate_state(linked.get(), error) && error == "invalid_linked_phone");
+  cJSON_DeleteItemFromArray(items,0);
+  assert(!validate_state(linked.get(), error) && error == "missing_linked_phone");
   fs::remove_all(NOTE4_DATA_DIR);
   std::cout << "Production Store recovery, revision conflict and "
                "failed-staging tests passed\n";

@@ -64,6 +64,8 @@ Json network_status();
 std::string network_address();
 bool network_active();
 void ble_start();
+bool ble_active();
+std::string ble_status();
 void ble_stop();
 void ble_forget();
 void ble_tick();

@@ -45,7 +45,7 @@ python scripts/device_install.py --port PORT --backup PRIVATE_BACKUP_DIRECTORY -
 
 The backup reads all 16 MiB twice, compares SHA-256 and checks all three copies. The install verifies device identity, disabled secure boot and flash encryption, matching original backup copies and 16 MiB Flash. `--initialize-manager` explicitly replaces NVS on first installation. Later updates omit it to retain custom access and network configuration. Neither script alters eFuses.
 
-First boot does not silently format an unreadable filesystem. In the device menu choose **Reset manager data**, then hold OK for two seconds. This initializes custom storage; it does not restore the original firmware. Existing custom data recovery tries the current committed snapshot, then the previous valid snapshot. An incomplete staged snapshot is never authoritative.
+First boot does not silently format an unreadable filesystem. In the device menu choose **Device settings → Reset manager data**, then hold OK for two seconds. This initializes custom storage; it does not restore the original firmware. Existing custom data recovery tries the current committed snapshot, then the previous valid snapshot. An incomplete staged snapshot is never authoritative.
 
 Original firmware recovery:
 
@@ -79,3 +79,5 @@ Management access details own the screen until an explicit client save/refresh. 
 For iPhone signing, choose the development team's identifier from the provisioning profile or Xcode account, not the identifier printed in parentheses on an Apple Development certificate. Existing Xcode-managed profiles require automatic signing. Pass the machine's team as a local build override; do not hard-code it in the public project.
 
 Three-mode Wi-Fi behavior, configuration, discovery, migration and acceptance are documented in [network-modes.md](network-modes.md). Station modes no longer implicitly keep a hotspot running.
+
+The device-side connection switches, hierarchy and persistent UI language are described in [physical input](buttons.md). Editor refresh controls follow [refresh management](refresh-management.md). Generate label/font changes with `scripts/generate-ui-font.py`; the pinned source font and license are documented in that script and `licenses/NOTE4_UI_FONT_LICENSE.txt`.

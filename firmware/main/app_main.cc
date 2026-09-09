@@ -13,6 +13,7 @@
 #include "nvs.h"
 #include "nvs_flash.h"
 #include "access_screen.h"
+#include "ui_text.h"
 #include "rtc_pcf8563.h"
 #include "zectrix_board.h"
 #include "zectrix_board_config.h"
@@ -43,8 +44,14 @@ static std::atomic<uint32_t> passkey{0};
 static nvs_handle_t auth_nvs;
 static std::string admin_token, ap_password, access_code, last_error;
 static NetworkProfiles profiles;
-static bool profiles_healthy = true, network_menu = false;
-static int selected_network = 0;
+static bool profiles_healthy = true;
+enum class MenuPage { Root, Networks, Settings, Language };
+static MenuPage menu_page = MenuPage::Root, network_parent = MenuPage::Root;
+static int selected_network = 0, selected_setting = 0, selected_language = 0;
+static bool bluetooth_screen = false;
+static bool enable_confirm = false;
+static NetworkMode pending_mode = NetworkMode::Off;
+static std::string shown_bluetooth;
 static std::string shown_network;
 static std::string claim_id;
 static bool claim_approved = false, reset_confirm = false, force_full = false,
@@ -57,7 +64,7 @@ static const char *menu_entries[] = {
     "Bluetooth management",   "Wi-Fi + Web management",
     "Return to card",         "Sleep now",
     "Power off (keep image)", "Clear ghosting",
-    "Hardware checks",        "Reset manager data"};
+    "Hardware checks",        "Device settings"};
 static constexpr int menu_count = 8;
 static constexpr const char *tag = "note4";
 RTC_DATA_ATTR static uint32_t visible_crc = 0;
@@ -214,11 +221,11 @@ static bool present_frame(std::vector<uint8_t> frame, bool gray, bool force,
 static void render_text(const std::vector<std::string> &lines) {
   auto &canvas = *canvas_buffer;
   canvas.Clear();
-  canvas.Text(16, 14, "NOTE4 / MANAGER", 2);
+  ui_text(canvas, 16, 14, "NOTE4 / MANAGER", 2);
   canvas.Line(16, 51, 384, 51);
   int y = 66;
   for (const auto &line : lines) {
-    canvas.Text(16, y, line.c_str());
+    ui_text(canvas, 16, y, line.c_str());
     y += 24;
     if (y > 280)
       break;
@@ -229,14 +236,26 @@ static void render_text(const std::vector<std::string> &lines) {
 }
 static void draw_menu() {
   std::vector<std::string> lines;
-  if (network_menu) {
+  if (menu_page == MenuPage::Language) {
+    const char *entries[] = {"简体中文", "English", "Back"};
+    lines.push_back("Language / 语言");
+    for (int i = 0; i < 3; ++i)
+      lines.push_back(std::string(i == selected_language ? "> " : "  ") + entries[i]);
+  } else if (menu_page == MenuPage::Settings) {
+    lines.push_back("Device settings");
+    const std::string entries[] = {
+      std::string("Bluetooth: ") + (ble_active() ? "On / turn off" : "Off / turn on"),
+      std::string("Wi-Fi: ") + (network_active() ? "On / turn off" : "Off / choose network"),
+      "Language / 语言", "Reset manager data", "Back"};
+    for (int i = 0; i < 5; ++i)
+      lines.push_back(std::string(i == selected_setting ? "> " : "  ") + entries[i]);
+    lines.push_back("Radios turn off during sleep");
+  } else if (menu_page == MenuPage::Networks) {
     const char *entries[] = {"Device hotspot", "Mobile Wi-Fi (U60 Pro)",
-                             "Home Wi-Fi (Xiaomi)", "Back"};
-    for (int i = 0; i < 4; ++i)
-      lines.push_back(std::string(i == selected_network ? "> " : "  ") +
-                      entries[i]);
+                             "Home Wi-Fi (Xiaomi)", "Wi-Fi off", "Configure networks", "Back"};
+    for (int i = 0; i < 6; ++i)
+      lines.push_back(std::string(i == selected_network ? "> " : "  ") + entries[i]);
     lines.push_back("Router Wi-Fi must use 2.4 GHz");
-    lines.push_back("Profiles: configure from Web");
   } else {
     for (int i = 0; i < menu_count; ++i)
       lines.push_back(std::string(i == selected_menu ? "> " : "  ") +
@@ -249,10 +268,19 @@ static void draw_menu() {
 static void draw_management() {
   auto net = network_status();
   shown_network = dump(net.get());
+  shown_bluetooth = ble_status();
   auto &canvas = *canvas_buffer;
   canvas.Clear();
-  canvas.Text(16, 14, "NOTE4 / MANAGER", 2);
+  ui_text(canvas, 16, 14, "NOTE4 / MANAGER", 2);
   canvas.Line(16, 51, 384, 51);
+  if (bluetooth_screen) {
+    render_text({"Bluetooth management", "Bluetooth: " + ble_status(),
+      "Open the NOTE4 iPhone app", "Tap Connect, then choose NOTE4",
+      "Safari cannot connect over BLE",
+      passkey.load() ? "BLE PIN: " + std::to_string(passkey.load()) : "Enter PIN when phone asks",
+      "Access code: " + access_code, "Hold OK for menu"});
+    return;
+  }
   const auto mode = str(net.get(), "mode"), state = str(net.get(), "state");
   const std::string title = mode == "hotspot"  ? "Device hotspot"
                             : mode == "mobile" ? "Mobile Wi-Fi / U60 Pro"
@@ -268,61 +296,91 @@ static void draw_management() {
                   false, false, false);
     return;
   }
-  canvas.Text(16, 62, title.c_str());
-  canvas.Text(16, 86,
-              (mode == "off" ? "Wi-Fi available from menu" : "Status: " + state)
+  ui_text(canvas, 16, 62, title.c_str());
+  ui_text(canvas, 16, 86,
+              (mode == "off" ? "Wi-Fi available from menu" : "Status: " + ui_translate(state))
                   .c_str());
   std::string name = str(net.get(), "ssid");
   if (name.size() > 38)
     name = name.substr(0, 35) + "...";
-  canvas.Text(16, 110, name.c_str());
+  ui_text(canvas, 16, 110, name.c_str());
   if (!address.empty()) {
     const auto url = "http://" + address;
-    canvas.Text(16, 134, url.c_str());
+    ui_text(canvas, 16, 134, url.c_str());
     draw_access_qr(canvas, url, 268, 158, 116);
   } else if (state == "failed")
-    canvas.Text(16, 134, "Hold OK: choose hotspot");
-  canvas.Text(16, 160, ("Access code: " + access_code).c_str());
+    ui_text(canvas, 16, 134, "Hold OK: choose hotspot");
+  ui_text(canvas, 16, 160, ("Access code: " + access_code).c_str());
   if (mode == "hotspot") {
-    canvas.Text(16, 184, "Wi-Fi key:");
-    canvas.Text(16, 208, ap_password.c_str());
+    ui_text(canvas, 16, 184, "Wi-Fi key:");
+    ui_text(canvas, 16, 208, ap_password.c_str());
   } else if (!str(net.get(), "error").empty()) {
-    canvas.Text(16, 184, str(net.get(), "error").c_str());
+    ui_text(canvas, 16, 184, str(net.get(), "error").c_str());
   } else if (!last_error.empty()) {
-    canvas.Text(16, 184, last_error.c_str());
+    ui_text(canvas, 16, 184, last_error.c_str());
   } else if (boolean(net.get(), "mdns"))
-    canvas.Text(16, 184, "http://note4.local");
+    ui_text(canvas, 16, 184, "http://note4.local");
   if (passkey.load())
-    canvas.Text(16, 234,
+    ui_text(canvas, 16, 234,
                 ("BLE PIN: " + std::to_string(passkey.load())).c_str());
   else
-    canvas.Text(16, 234, "OK hold: menu");
-  canvas.Text(16, 280,
+    ui_text(canvas, 16, 234, "OK hold: menu");
+  ui_text(canvas, 16, 280,
               lifecycle.powered_management ? "Idle 5 min / powered: stay open"
                                            : "Closes after 5 min idle");
   present_frame(
       std::vector<uint8_t>(canvas.data(), canvas.data() + canvas.size()), false,
       false, false);
 }
+// Temporarily close admission before changing radios. No in-flight RPC or
+// staged BLE upload may lose its transport during a device-side switch.
+static bool pause_admission() {
+  {
+    std::lock_guard<std::mutex> lock(admission);
+    if (!transfers.load() && claim_id.empty()) { open = false; return true; }
+  }
+  render_text({"Transfer in progress", "Try again after it completes", "Hold OK for menu"});
+  return false;
+}
+static void stop_radio(bool wifi) {
+  if (!pause_admission()) return;
+  if (wifi) network_stop(); else ble_stop();
+  open = ble_active() || network_active();
+  if (!open) { access_code.clear(); passkey = 0; }
+  draw_menu();
+}
 static void begin_management(NetworkMode requested) {
+  if (!pause_admission()) return;
   close_pending = false;
-  network_menu = false;
+  menu_page = MenuPage::Root;
   lifecycle.state = note4::State::Management;
   lifecycle.activity(millis());
-  open = true;
-  access_code = std::to_string(100000 + esp_random() % 900000);
-  passkey = 0;
-  claim_id.clear();
-  claim_approved = false;
-  ble_start();
-  if (requested != NetworkMode::Off) {
-    const auto &profile =
-        requested == NetworkMode::Mobile ? profiles.mobile : profiles.home;
-    last_error =
-        network_start(requested, profile.ssid, profile.password, ap_password);
-  } else
+  if (access_code.empty()) access_code = std::to_string(100000 + esp_random() % 900000);
+  bluetooth_screen = requested == NetworkMode::Off;
+  if (bluetooth_screen) {
+    ble_start();
     last_error.clear();
+  } else {
+    const char *target = requested == NetworkMode::Hotspot ? "hotspot" : requested == NetworkMode::Mobile ? "mobile" : "home";
+    auto net = network_status();
+    if (str(net.get(), "mode") != target || str(net.get(), "state") == "failed" || !network_active()) {
+      network_stop();
+      const auto &profile = requested == NetworkMode::Mobile ? profiles.mobile : profiles.home;
+      last_error = network_start(requested, profile.ssid, profile.password, ap_password);
+    }
+  }
+  open = true;
   draw_management();
+}
+static void request_management(NetworkMode requested) {
+  if ((requested == NetworkMode::Off && !ble_active()) ||
+      (requested != NetworkMode::Off && !network_active())) {
+    lifecycle.state = note4::State::Menu;
+    pending_mode = requested;
+    enable_confirm = true;
+    render_text({requested == NetworkMode::Off ? "Bluetooth is off" : "Wi-Fi is off",
+      "Press OK to enable and manage", "UP/DOWN to cancel"});
+  } else begin_management(requested);
 }
 static bool close_management() {
   {
@@ -452,6 +510,8 @@ static Json status_json() {
       result.get(), "address",
       (network_active() ? network_address() : std::string()).c_str());
   cJSON_AddItemToObject(result.get(), "network", network_status().release());
+  cJSON_AddStringToObject(result.get(), "bluetooth", ble_status().c_str());
+  cJSON_AddStringToObject(result.get(), "language", ui_chinese() ? "zh" : "en");
   cJSON_AddBoolToObject(result.get(), "rtcDetected", board.rtc() != nullptr);
   cJSON_AddBoolToObject(result.get(), "nfcDetected", board.nfc() != nullptr);
   cJSON_AddStringToObject(result.get(), "hardwareAcceptance", "pending");
@@ -654,7 +714,7 @@ static void action(const std::string &name) {
     force_full = true;
     trigger(note4::Button, true);
   } else if (name == "manage")
-    begin_management(NetworkMode::Off);
+    request_management(NetworkMode::Off);
   else if (name == "sleep")
     sleep_pending = true;
 }
@@ -673,8 +733,19 @@ static void button(int key, note4::Gesture gesture) {
     }
     return;
   }
+  if (enable_confirm) {
+    if (key == 2 && gesture == note4::Gesture::Click) {
+      enable_confirm = false;
+      begin_management(pending_mode);
+    } else if (key != 2 || gesture == note4::Gesture::LongPress) {
+      enable_confirm = false;
+      draw_menu();
+    }
+    return;
+  }
   if (reset_confirm) {
     if (key == 2 && gesture == note4::Gesture::LongPress) {
+      if (!close_management()) { render_text({"Transfer in progress", "Hold OK for menu"}); return; }
       std::string error;
       if (store.reset(error)) {
         ble_forget();
@@ -701,17 +772,23 @@ static void button(int key, note4::Gesture gesture) {
     return;
   }
   if (key == 2 && gesture == note4::Gesture::LongPress) {
-    if (lifecycle.state == note4::State::Menu && network_menu) {
-      network_menu = false;
+    if (lifecycle.state == note4::State::Menu && menu_page == MenuPage::Language) {
+      menu_page = MenuPage::Settings;
+      draw_menu();
+    } else if (lifecycle.state == note4::State::Menu && menu_page == MenuPage::Settings) {
+      menu_page = MenuPage::Root;
+      draw_menu();
+    } else if (lifecycle.state == note4::State::Menu && menu_page == MenuPage::Networks) {
+      menu_page = network_parent;
       draw_menu();
     } else if (lifecycle.state == note4::State::Menu) {
+      close_pending = true;
       lifecycle.state = note4::State::Display;
       refresh_card(false);
     } else {
-      close_pending = true;
       lifecycle.state = note4::State::Menu;
       selected_menu = 0;
-      network_menu = false;
+      menu_page = MenuPage::Root;
       draw_menu();
     }
     return;
@@ -719,15 +796,50 @@ static void button(int key, note4::Gesture gesture) {
   if (lifecycle.state == note4::State::Menu) {
     if (gesture != note4::Gesture::Click)
       return;
-    if (network_menu) {
+    if (menu_page == MenuPage::Language) {
+      if (key < 2) selected_language = (selected_language + (key == 0 ? -1 : 1) + 3) % 3;
+      else if (selected_language == 2) menu_page = MenuPage::Settings;
+      else {
+        const char *code = selected_language == 0 ? "zh" : "en";
+        if (nvs_set_str(auth_nvs, "language", code) == ESP_OK && nvs_commit(auth_nvs) == ESP_OK)
+          ui_set_chinese(selected_language == 0);
+        else { render_text({"Language save failed", "Hold OK for menu"}); return; }
+      }
+      draw_menu();
+      return;
+    }
+    if (menu_page == MenuPage::Settings) {
+      if (key < 2) { selected_setting = (selected_setting + (key == 0 ? -1 : 1) + 5) % 5; draw_menu(); }
+      else if (selected_setting == 0) {
+        if (ble_active()) { stop_radio(false); }
+        else request_management(NetworkMode::Off);
+      } else if (selected_setting == 1) {
+        if (network_active()) { stop_radio(true); }
+        else { network_parent = MenuPage::Settings; menu_page = MenuPage::Networks; selected_network = 0; draw_menu(); }
+      } else if (selected_setting == 2) {
+        menu_page = MenuPage::Language; selected_language = ui_chinese() ? 0 : 1; draw_menu();
+      } else if (selected_setting == 3) {
+        reset_confirm = true;
+        render_text({"Reset manager data?", "Deletes custom cards + access",
+          "Does NOT restore factory FW", "Hold OK 2s to confirm", "UP/DOWN to cancel"});
+      } else { menu_page = MenuPage::Root; draw_menu(); }
+      return;
+    }
+    if (menu_page == MenuPage::Networks) {
       if (key < 2) {
-        selected_network = (selected_network + (key == 0 ? -1 : 1) + 4) % 4;
+        selected_network = (selected_network + (key == 0 ? -1 : 1) + 6) % 6;
         draw_menu();
       } else if (selected_network == 3) {
-        network_menu = false;
+        stop_radio(true);
+      } else if (selected_network == 4) {
+        render_text({"Configure networks", "Open hotspot or saved Wi-Fi",
+          "Scan the manager QR code", "Device > Configure Wi-Fi",
+          "Save mobile and home profiles", "Hold OK to return"});
+      } else if (selected_network == 5) {
+        menu_page = network_parent;
         draw_menu();
       } else
-        begin_management(selected_network == 0   ? NetworkMode::Hotspot
+        request_management(selected_network == 0   ? NetworkMode::Hotspot
                          : selected_network == 1 ? NetworkMode::Mobile
                                                  : NetworkMode::Home);
       return;
@@ -740,14 +852,16 @@ static void button(int key, note4::Gesture gesture) {
     }
     switch (selected_menu) {
     case 0:
-      begin_management(NetworkMode::Off);
+      request_management(NetworkMode::Off);
       break;
     case 1:
-      network_menu = true;
+      network_parent = MenuPage::Root;
+      menu_page = MenuPage::Networks;
       selected_network = 0;
       draw_menu();
       break;
     case 2:
+      close_pending = true;
       lifecycle.state = note4::State::Display;
       refresh_card(false);
       break;
@@ -774,10 +888,9 @@ static void button(int key, note4::Gesture gesture) {
       break;
     }
     case 7:
-      reset_confirm = true;
-      render_text({"Reset manager data?", "Deletes custom cards + access",
-                   "Does NOT restore factory FW", "Hold OK 2s to confirm",
-                   "UP/DOWN to cancel"});
+      menu_page = MenuPage::Settings;
+      selected_setting = 0;
+      draw_menu();
       break;
     }
     return;
@@ -843,6 +956,7 @@ void run() {
   requests = xQueueCreate(4, sizeof(Request *));
   ESP_ERROR_CHECK(nvs_flash_init());
   ESP_ERROR_CHECK(nvs_open("note4_mgr", NVS_READWRITE, &auth_nvs));
+  ui_set_chinese(nvs_string("language") != "en");
   admin_token = nvs_string("token");
   if (admin_token.empty()) {
     admin_token = token_hex(32);
@@ -891,6 +1005,8 @@ void run() {
   if (!store.healthy) {
     lifecycle.state = note4::State::Menu;
     selected_menu = 7;
+    menu_page = MenuPage::Settings;
+    selected_setting = 3;
     draw_menu();
   } else
     refresh_card(false);
@@ -942,12 +1058,13 @@ void run() {
     if (open && lifecycle.state == note4::State::Management && !visible_card &&
         claim_id.empty()) {
       auto current_network = network_status();
-      if (dump(current_network.get()) != shown_network)
+      if (dump(current_network.get()) != shown_network || ble_status() != shown_bluetooth)
         draw_management();
     }
     if (close_pending)
       close_management();
-    if (passkey.load() != shown_pin && open && claim_id.empty()) {
+    if (passkey.load() != shown_pin && open && claim_id.empty() &&
+        lifecycle.state == note4::State::Management) {
       shown_pin = passkey.load();
       draw_management();
     }
@@ -991,7 +1108,8 @@ void run() {
     }
     if (lifecycle.state == note4::State::Menu &&
         now - lifecycle.last_activity_ms >= 30000) {
-      reset_confirm = false;
+      reset_confirm = enable_confirm = false;
+      close_pending = true;
       lifecycle.state = note4::State::Display;
       refresh_card(false);
     }

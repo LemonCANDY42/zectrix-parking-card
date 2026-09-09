@@ -55,3 +55,9 @@ With-response writes provide per-chunk acknowledgment. The app validates offsets
 `status.network` contains `mode` (`off`, `hotspot`, `mobile`, `home`), `state` (`off`, `connecting`, `connected`, `failed`), SSID, current address, failure reason, attempt count and `mdns` readiness. No saved password is exposed. HTTP RPC accepts the current IP or `note4.local` (case-insensitive, optional port 80), while retaining the existing same-origin check and authorization token.
 
 Network revisions are independent of card revisions. `network_revision_conflict` requires rereading profiles; `network_profile_required` rejects the previous ambiguous single-profile API. `network_save_failed` means persistence was not confirmed: reboot and reread before editing again. The active radio credentials are a session snapshot and never change under an in-flight transfer. Switching modes is a physical menu action. See [network modes](network-modes.md).
+
+## Linked phone QR and local UI state
+
+A QR item may optionally contain `phoneId`, the id of a phone item in the same card. The editor derives its QR payload as `tel:` plus the phone's digits (optional leading +; ASCII whitespace, parentheses and hyphens are removed). Valid targets have 3–20 digits. Both document validators reject missing/non-phone targets and malformed numbers. These QR items do not carry a separately editable payload; plain QR text remains unchanged. The firmware continues displaying the supplied validated raster.
+
+Status adds optional `bluetooth` (Off, Starting, Ready to connect, Pairing, Connected, Bluetooth failed) and `language` (`zh`/`en`). Language is device-local NVS state, independently changed through the physical menu; card imports/exports do not change it.

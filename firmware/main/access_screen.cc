@@ -1,4 +1,5 @@
 #include "access_screen.h"
+#include "ui_text.h"
 #include "qrcodegen.h"
 #include <vector>
 
@@ -14,7 +15,7 @@ std::string wifi_escape(const std::string &value) {
   return result;
 }
 void column_label(ZectrixCanvas &canvas, int x, const char *label) {
-  canvas.Text(x + (160 - canvas.TextWidth(label)) / 2, 116, label);
+  ui_text(canvas, x + (160 - ui_text_width(canvas, label)) / 2, 116, label);
 }
 } // namespace
 
@@ -48,22 +49,22 @@ void draw_hotspot_access(ZectrixCanvas &canvas, const std::string &ssid,
                          const std::string &code, const std::string &pin,
                          bool powered) {
   canvas.Clear();
-  canvas.Text(16, 8, "NOTE4 / HOTSPOT", 2);
-  canvas.Text(16, 44, ("Wi-Fi: " + ssid).c_str());
-  canvas.Text(16, 66, ("Key: " + password).c_str());
-  canvas.Text(16, 88, ("Access code: " + code).c_str());
+  ui_text(canvas, 16, 8, "NOTE4 / HOTSPOT", 2);
+  ui_text(canvas, 16, 44, ("Wi-Fi: " + ssid).c_str());
+  ui_text(canvas, 16, 66, ("Key: " + password).c_str());
+  ui_text(canvas, 16, 88, ("Access code: " + code).c_str());
   column_label(canvas, 16, "1. Join Wi-Fi");
   column_label(canvas, 224, "2. Open manager");
   const auto wifi = "WIFI:T:WPA;S:" + wifi_escape(ssid) + ";P:" +
                     wifi_escape(password) + ";;";
   if (!draw_access_qr(canvas, wifi, 30, 136, 132))
-    canvas.Text(30, 184, "Use Wi-Fi key");
+    ui_text(canvas, 30, 184, "Use Wi-Fi key");
   if (!draw_access_qr(canvas, url, 238, 136, 132))
-    canvas.Text(238, 184, "Use address");
-  canvas.Text(224, 68, url.c_str());
+    ui_text(canvas, 238, 184, "Use address");
+  ui_text(canvas, 224, 68, url.c_str());
   if (!pin.empty())
-    canvas.Text(224, 88, ("BLE PIN: " + pin).c_str());
-  canvas.Text(16, 280, powered ? "Hold OK: menu / powered: stay open"
+    ui_text(canvas, 224, 88, ("BLE PIN: " + pin).c_str());
+  ui_text(canvas, 16, 280, powered ? "Hold OK: menu / powered: stay open"
                              : "Hold OK: menu / idle: 5 min");
 }
 } // namespace manager

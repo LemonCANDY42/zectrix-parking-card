@@ -1,8 +1,10 @@
 import "./style.css";
+import { minuteText, parseDailyTimes, refreshSummary } from "./refresh";
 import { profilePayload, networkModes, networkStates, networkErrors, type NetworkProfiles, type ProfileName } from "./network";
 import {
   emptyState,
   parkingCard,
+  dualPhoneParkingCard,
   uuid,
   validate,
   parseImport,
@@ -35,11 +37,11 @@ app.innerHTML = `<header><a class="brand" href="#">NOTE4<span>设备控制台</s
   <div class="view-heading"><div><p class="eyebrow">设备管理</p><h1 id="device-title">你的 NOTE4</h1><p class="subtle">查看设备状态，管理连接与日常操作。</p></div><button id="read">重新读取设备</button></div>
   <div class="device-summary"><div><span>电池</span><strong id="battery-summary">—</strong><small id="power-summary">连接后读取</small></div><div><span>管理连接</span><strong id="network-summary">尚未连接</strong><small id="network-detail">从设备菜单开启管理</small></div><div><span>选用页面</span><strong id="page-summary">—</strong><small id="page-detail">连接后读取</small></div></div>
   <div class="management-layout"><section class="management-section"><h2>连接与网络</h2><div id="device"><p class="subtle">连接设备后显示网络地址与运行状态。</p></div><button id="wifi">配置移动与家庭 Wi-Fi</button><p class="hint">保存 Wi-Fi 后，在 NOTE4 菜单选择要连接的网络。</p></section><section class="management-section"><h2>功能</h2><button class="feature-link" data-view="pages-view"><span><strong>页面配置</strong><small>管理卡片、编辑内容与显示样式</small></span><span aria-hidden="true">→</span></button><button class="feature-link" data-view="settings-view"><span><strong>设备设置</strong><small>定时刷新、按键、供电与声音</small></span><span aria-hidden="true">→</span></button></section></div>
-  <section class="management-section"><h2>日常操作</h2><div class="device-actions"><button id="time">同步时间</button><button id="parking">记录停车时间</button><button id="refresh">刷新屏幕</button><button id="clear">全刷清残影</button><button id="sleep">设备休眠</button></div></section>
+  <section class="management-section"><h2>日常操作</h2><div class="device-actions"><button id="time">同步时间</button><button id="parking">记录停车时间</button><button id="refresh">立即更新屏幕</button><button id="clear">清除残影</button><button id="sleep">设备休眠</button></div><p class="hint">立即更新显示已保存的内容；清除残影会完整刷新并闪烁。页面内容相同时，普通更新不会重复刷屏。</p></section>
   <details class="device-diagnostics"><summary>设备检测</summary><div class="device-actions"><button id="diagnostics">基础检测</button><button id="audio">音频检测</button></div><p class="hint">检查 RTC、NFC 与音频硬件。结果不代表完整硬件验收。</p></details>
 </section>
-<section id="settings-view" class="view settings-view" aria-labelledby="settings-title" hidden><div class="view-heading"><div><p class="eyebrow">设备设置</p><h1 id="settings-title">刷新、按键与声音</h1><p class="subtle">调整完成后，使用底部的“保存更改”。</p></div></div><div id="settings" class="settings-grid"></div><section class="settings-group button-settings"><h2>按键动作</h2><p class="hint">确认键长按 2 秒固定进入菜单；下键或确认键可唤醒设备。</p><div id="buttons" class="button-grid"></div></section></section>
-<section id="pages-view" class="view pages-view" aria-label="页面配置" hidden><aside class="card-list"><div class="section-title">我的页面 <span id="count">0 / 8</span></div><div id="cards"></div><button id="add" class="wide">＋ 新建停车牌</button><div class="aside-bottom"><button id="import">导入配置</button><button id="export">导出草稿</button></div></aside><section class="workspace"><div class="toolbar"><input id="name" aria-label="页面名称" placeholder="选择或创建页面"><button id="duplicate">复制</button><button id="move">上移</button><button id="delete">删除</button></div><div class="canvas-area"><div class="paper"><canvas id="canvas" width="400" height="300" aria-label="400 × 300 页面预览"></canvas><div id="selection"></div></div><p class="caption">400 × 300 · 拖动组件移动位置，拖动右下角调整大小</p><p id="preview-error" role="alert"></p></div><div id="tools" class="tools"></div></section><aside class="properties"><details open><summary>组件属性</summary><div id="props">选择画布上的组件</div></details><details open><summary>页面显示样式</summary><div id="card-settings"></div></details></aside></section>
+<section id="settings-view" class="view settings-view" aria-labelledby="settings-title" hidden><div class="view-heading"><div><p class="eyebrow">设备设置</p><h1 id="settings-title">刷新、按键与声音</h1><p class="subtle">调整完成后，使用底部的“保存更改”。</p></div></div><section class="management-section refresh-overview"><h2>刷新管理</h2><p>电子墨水屏会保留画面，无需持续刷新。普通停车牌通常只需保存后更新；显示时钟时再开启自动更新。</p><p id="refresh-summary" class="refresh-summary" aria-live="polite"></p><p id="refresh-next" class="hint"></p></section><div id="settings" class="settings-grid"></div><section class="settings-group button-settings"><h2>按键动作</h2><p class="hint">确认键长按 2 秒固定进入菜单；下键或确认键可唤醒设备。</p><div id="buttons" class="button-grid"></div></section></section>
+<section id="pages-view" class="view pages-view" aria-label="页面配置" hidden><aside class="card-list"><div class="section-title">我的页面 <span id="count">0 / 8</span></div><div id="cards"></div><label>停车牌模板<select id="template"><option value="single">单号码布局</option><option value="dual">双手机 · 扫码拨打</option></select></label><button id="add" class="wide">＋ 新建停车牌</button><div class="aside-bottom"><button id="import">导入配置</button><button id="export">导出草稿</button></div></aside><section class="workspace"><div class="toolbar"><input id="name" aria-label="页面名称" placeholder="选择或创建页面"><button id="duplicate">复制</button><button id="move">上移</button><button id="delete">删除</button></div><div class="canvas-area"><div class="paper"><canvas id="canvas" width="400" height="300" aria-label="400 × 300 页面预览"></canvas><div id="selection"></div></div><p class="caption">400 × 300 · 拖动组件移动位置，拖动右下角调整大小</p><p id="preview-error" role="alert"></p></div><div id="tools" class="tools"></div></section><aside class="properties"><details open><summary>组件属性</summary><div id="props">选择画布上的组件</div></details><details open><summary>页面显示样式</summary><div id="card-settings"></div></details></aside></section>
 </main>
 <footer class="savebar"><div><strong id="saved">尚未读取设备</strong><small id="displayed">连接后查看屏幕状态</small></div><button id="save" class="primary">保存更改</button></footer>
 <div id="toast" role="status" aria-live="polite"></div>
@@ -112,16 +114,18 @@ function changed() {
   editVersion++;
   dirty = true;
   $("saved").textContent = "有未保存的更改";
+  updateRefreshSummary();
   updatePageSummary();
   void preview();
 }
 function showStatus(s: DeviceStatus) {
   status = s;
+  updateRefreshSummary();
   $("connection").textContent = "设备已连接";
   $("connect").textContent = "重新连接";
   $("battery-summary").textContent = s.batteryValid ? `${s.batteryPercent}%` : "电量未知";
   $("power-summary").textContent = s.charging ? "正在充电" : s.externalPower ? "外接电源" : "电池供电";
-  $("network-summary").textContent = s.network ? networkModes[s.network.mode] ?? s.network.mode : s.address ? "Wi-Fi" : "蓝牙";
+  $("network-summary").textContent = isNative() ? "蓝牙" : s.network ? networkModes[s.network.mode] ?? s.network.mode : s.address ? "Wi-Fi" : "蓝牙";
   $("network-detail").textContent = s.network ? networkStates[s.network.state] ?? s.network.state : "设备已连接";
   updatePageSummary();
   $("saved").textContent = dirty
@@ -136,6 +140,8 @@ function showStatus(s: DeviceStatus) {
     `设备状态：${deviceStates[s.state] ?? s.state}`,
     s.network?.ssid ? `Wi-Fi：${s.network.ssid}` : "",
     s.address ? `管理地址：http://${s.address}` : "",
+    s.bluetooth ? `蓝牙：${({Off:"已关闭",Starting:"启动中","Ready to connect":"等待连接",Pairing:"配对中",Connected:"已连接","Bluetooth failed":"启动或配对失败"} as Record<string,string>)[s.bluetooth] ?? s.bluetooth}` : "",
+    s.language ? `设备语言：${s.language === "zh" ? "中文" : "English"}` : "",
     s.network?.mdns ? "本地名称：http://note4.local" : "",
     s.network?.error ? networkErrors[s.network.error] ?? s.network.error : "",
     s.storageHealthy === false ? "存储需要在设备菜单中初始化" : "",
@@ -214,7 +220,7 @@ function drawProps() {
   const i = item();
   $("props").innerHTML = !i
     ? '<p class="hint">点击画布中的组件以编辑</p>'
-    : `<div class="section-title">${names[i.type]}<button id="remove-item">删除</button></div>${["text", "phone", "qr"].includes(i.type) ? `<label>内容<textarea data-prop="text" rows="4">${esc(i.text)}</textarea></label>` : ""}<div class="grid">${(["x", "y", "w", "h"] as const).map((k) => `<label>${{ x: "左边距", y: "上边距", w: "宽度", h: "高度" }[k]}<input type="number" data-prop="${k}" value="${i[k]}" min="${k === "x" || k === "y" ? 0 : 1}" max="400"></label>`).join("")}</div>${["text", "phone", "clock"].includes(i.type) ? `<label>字号<input type="number" data-prop="fontSize" value="${i.fontSize ?? 20}" min="8" max="100"></label>` : ""}${["text", "phone"].includes(i.type) ? `<label><input type="checkbox" data-prop="bold" ${i.bold ? "checked" : ""}> 粗体</label>` : ""}${i.type === "rect" ? `<label><input type="checkbox" data-prop="fill" ${i.fill ? "checked" : ""}> 实心</label>` : ""}${
+    : `<div class="section-title">${names[i.type]}<button id="remove-item">删除</button></div>${i.phoneId ? `<p class="hint">二维码随对应手机号自动更新，请编辑号码组件。删除号码时也会删除对应二维码。</p>` : ""}${["text", "phone", "qr"].includes(i.type) && !i.phoneId ? `<label>内容<textarea data-prop="text" rows="4">${esc(i.text)}</textarea></label>` : ""}<div class="grid">${(["x", "y", "w", "h"] as const).map((k) => `<label>${{ x: "左边距", y: "上边距", w: "宽度", h: "高度" }[k]}<input type="number" data-prop="${k}" value="${i[k]}" min="${k === "x" || k === "y" ? 0 : 1}" max="400"></label>`).join("")}</div>${["text", "phone", "clock"].includes(i.type) ? `<label>字号<input type="number" data-prop="fontSize" value="${i.fontSize ?? 20}" min="8" max="100"></label>` : ""}${["text", "phone"].includes(i.type) ? `<label><input type="checkbox" data-prop="bold" ${i.bold ? "checked" : ""}> 粗体</label>` : ""}${i.type === "rect" ? `<label><input type="checkbox" data-prop="fill" ${i.fill ? "checked" : ""}> 实心</label>` : ""}${
         i.type === "clock"
           ? `<label>显示<select data-prop="format">${Object.entries({
               time: "时间",
@@ -257,7 +263,7 @@ function drawProps() {
     );
   if (i) {
     $("remove-item").onclick = () => {
-      card()!.items = card()!.items.filter((x) => x.id !== i.id);
+      card()!.items = card()!.items.filter((x) => x.id !== i.id && x.phoneId !== i.id);
       selected = "";
       changed();
       drawProps();
@@ -275,13 +281,37 @@ function drawProps() {
     };
   }
 }
+function updateRefreshSummary() {
+  $("refresh-summary").textContent = (dirty ? "待保存规则：" : "当前规则：") + refreshSummary(state.settings, card());
+  $("refresh-next").textContent = !status ? "连接后可查看设备计划时间。" : !status.epoch ? "设备时间尚未同步，定时刷新暂不可用。" : status.nextWake ? `设备下次定时检查：${new Date((status.nextWake + state.settings.timezoneMinutes * 60) * 1000).toISOString().slice(5,16).replace("T", " ")}（设备时区；保存新规则后更新）` : "设备当前没有定时检查计划。";
+}
 function drawSettings() {
   const c = card(),
     s = state.settings;
   $("card-settings").innerHTML =
     `${c ? `<label>显示模式<select id="mode"><option value="bw">黑白</option><option value="gray" ${c.mode === "gray" ? "selected" : ""}>16 灰阶（静态）</option></select></label><label>黑白阈值<input id="threshold" type="range" min="1" max="254" value="${c.threshold}"></label><label><input id="dither" type="checkbox" ${c.dither ? "checked" : ""}> 图片抖动</label>` : ""}`;
   $("settings").innerHTML =
-    `<section class="settings-group"><h2>定时与刷新</h2><label>刷新间隔（秒，0 为关闭）<input data-setting="intervalSeconds" type="number" value="${s.intervalSeconds}" min="0" max="86400"></label><label>每日时刻（逗号分隔）<input id="daily" placeholder="08:00,18:00" value="${s.dailyMinutes.map((v) => String(Math.floor(v / 60)).padStart(2, "0") + ":" + String(v % 60).padStart(2, "0")).join(",")}"></label><label>时区偏移（分钟）<input data-setting="timezoneMinutes" type="number" value="${s.timezoneMinutes}"></label><label><input data-setting="quietEnabled" type="checkbox" ${s.quietEnabled ? "checked" : ""}> 夜间暂停定时刷新</label><div class="grid">${(["quietStart", "quietEnd"] as const).map((k) => `<label>${k === "quietStart" ? "开始" : "结束"}<input type="time" data-minute="${k}" value="${String(Math.floor(s[k] / 60)).padStart(2, "0")}:${String(s[k] % 60).padStart(2, "0")}"></label>`).join("")}</div><p class="hint">事件触发</p>${["按键", "保存", "客户端命令", "充电变化", "时钟边界"].map((n, k) => `<label><input data-trigger="${1 << k}" type="checkbox" ${s.triggerMask & (1 << k) ? "checked" : ""}> ${n}</label>`).join("")}</section><section class="settings-group"><h2>供电与声音</h2><label><input data-setting="poweredManagement" type="checkbox" ${s.poweredManagement ? "checked" : ""}> 接电时持续管理</label><label>音量<input data-setting="volume" type="range" min="0" max="100" value="${s.volume}"></label><label><input data-setting="muted" type="checkbox" ${s.muted ? "checked" : ""}> 静音</label></section>`;
+    `<section class="settings-group"><h2>自动刷新</h2>
+      <label><input data-trigger="2" type="checkbox" ${s.triggerMask & 2 ? "checked" : ""}> 保存后更新屏幕</label><p class="hint">关闭后只保存内容，需手动点击“立即更新屏幕”。静默时段内保存也不会立即上屏。</p>
+      <label>定时检查<select id="interval-preset">${[[0,"关闭"],[60,"每分钟"],[300,"每 5 分钟"],[600,"每 10 分钟"],[900,"每 15 分钟"],[3600,"每小时"]].map(([value,label])=>`<option value="${value}" ${s.intervalSeconds === value ? "selected" : ""}>${label}</option>`).join("")}<option value="custom" ${![0,60,300,600,900,3600].includes(s.intervalSeconds) ? "selected" : ""}>自定义间隔</option></select></label>
+      <label id="custom-interval" ${[0,60,300,600,900,3600].includes(s.intervalSeconds) ? "hidden" : ""}>间隔秒数<input data-setting="intervalSeconds" type="number" value="${s.intervalSeconds || 60}" min="60" max="86400"></label>
+      <label>每日指定时刻<input id="daily" placeholder="例如 08:00,18:00" value="${s.dailyMinutes.map(minuteText).join(",")}" aria-describedby="daily-hint"></label><p id="daily-hint" class="hint">留空关闭。可与间隔同时启用；屏幕内容未变化时不会重复刷新。</p>
+      <label><input data-trigger="16" type="checkbox" ${s.triggerMask & 16 ? "checked" : ""}> 更新页面中的时钟</label><p class="hint">仅对当前页面的实时时钟生效，每分钟检查一次。停车时间和更新时间不会随时钟走动。</p>
+      <details><summary>其他自动触发</summary><label><input data-trigger="8" type="checkbox" ${s.triggerMask & 8 ? "checked" : ""}> 充电状态变化时检查更新</label><p class="hint">按键操作和“立即更新屏幕”始终有效，无需开启自动触发。</p></details>
+    </section><section class="settings-group"><h2>静默时段与时间</h2><label><input data-setting="quietEnabled" type="checkbox" ${s.quietEnabled ? "checked" : ""}> 在指定时段暂停自动刷新</label><div class="grid">${(["quietStart", "quietEnd"] as const).map((k) => `<label>${k === "quietStart" ? "开始" : "结束"}<input type="time" data-minute="${k}" value="${minuteText(s[k])}"></label>`).join("")}</div><p class="hint">会暂停保存、定时、充电状态和时钟引起的自动刷新。手动更新与清除残影仍有效；开始和结束相同表示不暂停。</p><details><summary>设备时区</summary><label>UTC 偏移（分钟）<input data-setting="timezoneMinutes" type="number" value="${s.timezoneMinutes}" min="-720" max="840"></label><p class="hint">中国和新加坡为 480。每日时刻与静默时段按此时区执行。设备时间不准时，在设备管理中点击“同步时间”。</p></details><p class="hint">这些规则保存后生效。管理入口和授权提示显示期间，后台定时更新不会遮住连接信息。</p></section><section class="settings-group"><h2>供电与声音</h2><label><input data-setting="poweredManagement" type="checkbox" ${s.poweredManagement ? "checked" : ""}> 接电时持续管理</label><label>音量<input data-setting="volume" type="range" min="0" max="100" value="${s.volume}"></label><label><input data-setting="muted" type="checkbox" ${s.muted ? "checked" : ""}> 静音</label></section>`;
+  updateRefreshSummary();
+  $<HTMLSelectElement>("interval-preset").onchange = (e) => {
+    const value = (e.target as HTMLSelectElement).value;
+    $("custom-interval").hidden = value !== "custom";
+    if (value === "custom") {
+      s.intervalSeconds = s.intervalSeconds || 60;
+      changed();
+      return;
+    }
+    s.intervalSeconds = Number(value);
+    $<HTMLInputElement>("custom-interval").querySelector<HTMLInputElement>("input")!.value = String(s.intervalSeconds || 60);
+    changed();
+  };
   $("settings")
     .querySelectorAll<HTMLInputElement>("[data-setting]")
     .forEach(
@@ -317,13 +347,14 @@ function drawSettings() {
         }),
     );
   $<HTMLInputElement>("daily").onchange = () => {
-    s.dailyMinutes = $<HTMLInputElement>("daily")
-      .value.split(",")
-      .filter((x) => x.trim())
-      .map((v) => {
-        const [h, m] = v.trim().split(":").map(Number);
-        return h * 60 + m;
-      });
+    try {
+      s.dailyMinutes = parseDailyTimes($<HTMLInputElement>("daily").value);
+      $<HTMLInputElement>("daily").setCustomValidity("");
+    } catch (error) {
+      $<HTMLInputElement>("daily").setCustomValidity(error instanceof Error ? error.message : String(error));
+      $<HTMLInputElement>("daily").reportValidity();
+      return;
+    }
     changed();
   };
   if (c) {
@@ -384,7 +415,7 @@ $("cards").onclick = (e) => {
 };
 $("add").onclick = () => {
   if (state.cards.length >= 8) return toast("最多 8 张卡片");
-  const c = parkingCard();
+  const c = $<HTMLSelectElement>("template").value === "dual" ? dualPhoneParkingCard() : parkingCard();
   state.cards.push(c);
   state.activeId = c.id;
   changed();
@@ -396,7 +427,8 @@ $("duplicate").onclick = () => {
   const copy = structuredClone(c);
   copy.id = uuid();
   copy.name = (c.name + " 副本").slice(0, 40);
-  copy.items.forEach((i) => (i.id = uuid()));
+  const ids = new Map(copy.items.map((i) => [i.id, uuid()]));
+  copy.items.forEach((i) => { i.id = ids.get(i.id)!; if (i.phoneId) i.phoneId = ids.get(i.phoneId)!; });
   state.cards.push(copy);
   state.activeId = copy.id;
   changed();
@@ -528,6 +560,8 @@ paper.onpointercancel = () => {
 };
 $("save").onclick = () => {
   finishFieldEdit();
+  const invalid = $("settings").querySelector<HTMLInputElement>("input:invalid");
+  if (invalid) { showView("settings-view"); invalid.reportValidity(); return; }
   void run(async () => {
     const version = editVersion,
       draft = structuredClone(state);

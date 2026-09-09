@@ -478,3 +478,9 @@ button { transition: background-color 120ms ease, color 120ms ease; }
 }
 
 button:disabled { opacity: .45; cursor: default; }
+
+.refresh-overview { margin-bottom: 32px; max-width: 860px; }
+.refresh-overview > p { line-height: 1.7; }
+.refresh-summary { border-left: 3px solid #64715d; padding: 10px 16px; background: #efefe8; }
+.settings-group details { margin: 20px 0; }
+.settings-group summary { cursor: pointer; font-weight: 600; }

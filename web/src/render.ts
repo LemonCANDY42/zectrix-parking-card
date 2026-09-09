@@ -1,3 +1,4 @@
+import { qrPayload } from "./model";
 import QRCode from "qrcode";
 import type { Card, Item } from "./model";
 import clockFont from "./clock-font.json";
@@ -124,7 +125,7 @@ export async function render(
         y += Math.ceil(size * 1.2);
       }
     } else if (i.type === "qr") {
-      const { qr, scale, size } = qrLayout(i.text ?? "", i.w, i.h);
+      const { qr, scale, size } = qrLayout(qrPayload(card, i), i.w, i.h);
       const x = i.x + Math.floor((i.w - size) / 2),
         y = i.y + Math.floor((i.h - size) / 2);
       ctx.fillStyle = "#fff";

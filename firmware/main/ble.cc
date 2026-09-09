@@ -36,7 +36,8 @@ static uint32_t response_offset = 0, generation = 0;
 static bool data_read = false, receiving = false;
 static std::atomic<bool> started{false}, worker_running{false};
 static uint64_t last_packet = 0;
-static uint16_t connection = BLE_HS_CONN_HANDLE_NONE;
+static std::atomic<uint16_t> connection{BLE_HS_CONN_HANDLE_NONE};
+static std::atomic<int> ble_state{0}, ble_error{0}; // off, starting, advertising, pairing, connected, failed
 static uint64_t now_ms() { return esp_timer_get_time() / 1000; }
 static uint32_t get32(const uint8_t *p) {
   return uint32_t(p[0]) | (uint32_t(p[1]) << 8) | (uint32_t(p[2]) << 16) |
@@ -204,14 +205,16 @@ static void advertise() {
   params.disc_mode = BLE_GAP_DISC_MODE_GEN;
   params.itvl_min = 160;
   params.itvl_max = 240;
-  ble_gap_adv_start(own_address, nullptr, BLE_HS_FOREVER, &params, gap,
-                    nullptr);
+  const int result = ble_gap_adv_start(own_address, nullptr, BLE_HS_FOREVER, &params, gap, nullptr);
+  ble_error = result;
+  ble_state = result == 0 ? 2 : 5;
 }
 static int gap(ble_gap_event *event, void *) {
   switch (event->type) {
   case BLE_GAP_EVENT_CONNECT:
     if (!event->connect.status) {
       connection = event->connect.conn_handle;
+      ble_state = 3;
       ble_gap_security_initiate(connection);
     } else
       advertise();
@@ -220,9 +223,15 @@ static int gap(ble_gap_event *event, void *) {
     std::lock_guard<std::mutex> lock(mutex);
     connection = BLE_HS_CONN_HANDLE_NONE;
     reset_transfer();
+    pairing_code(0);
     advertise();
     break;
   }
+  case BLE_GAP_EVENT_ENC_CHANGE:
+    ble_error = event->enc_change.status;
+    ble_state = event->enc_change.status == 0 ? 4 : 5;
+    pairing_code(0);
+    break;
   case BLE_GAP_EVENT_ADV_COMPLETE:
     advertise();
     break;
@@ -243,8 +252,9 @@ static int gap(ble_gap_event *event, void *) {
   return 0;
 }
 static void sync() {
-  if (!ble_hs_id_infer_auto(0, &own_address))
-    advertise();
+  const int result = ble_hs_id_infer_auto(0, &own_address);
+  if (!result) advertise();
+  else { ble_error = result; ble_state = 5; }
 }
 static void host(void *) {
   nimble_port_run();
@@ -253,8 +263,13 @@ static void host(void *) {
 void ble_start() {
   if (started)
     return;
-  if (nimble_port_init() != ESP_OK)
+  ble_state = 1;
+  const auto result = nimble_port_init();
+  if (result != ESP_OK) {
+    ble_error = result;
+    ble_state = 5;
     return;
+  }
   ble_svc_gap_init();
   ble_svc_gatt_init();
   ble_svc_gap_device_name_set("NOTE4 Manager");
@@ -271,6 +286,7 @@ void ble_start() {
   services[0].characteristics = chars;
   if (ble_gatts_count_cfg(services) || ble_gatts_add_svcs(services)) {
     nimble_port_deinit();
+    ble_state = 5;
     return;
   }
   ble_hs_cfg.sync_cb = sync;
@@ -290,6 +306,8 @@ void ble_stop() {
   if (!started)
     return;
   started = false;
+  ble_state = 0;
+  pairing_code(0);
   ble_gap_adv_stop();
   if (connection != BLE_HS_CONN_HANDLE_NONE)
     ble_gap_terminate(connection, BLE_ERR_REM_USER_CONN_TERM);
@@ -298,6 +316,12 @@ void ble_stop() {
   std::lock_guard<std::mutex> lock(mutex);
   reset_transfer();
   connection = BLE_HS_CONN_HANDLE_NONE;
+  ble_state = 0;
+}
+bool ble_active() { return started.load(); }
+std::string ble_status() {
+  const char *states[] = {"Off", "Starting", "Ready to connect", "Pairing", "Connected", "Bluetooth failed"};
+  return states[ble_state.load()];
 }
 void ble_forget() {
   if (started)

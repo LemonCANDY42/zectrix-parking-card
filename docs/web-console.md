@@ -13,3 +13,9 @@ Authorization progress belongs inside the authorization dialog. On success it is
 ## Evidence
 
 The localhost fixture uses explicitly fake device data. The production bundled page was exercised at the normal desktop viewport and 390×844: authorization progress/success, default device view, category navigation, page creation/rename, device setting changes, shared save and reload. This does not substitute for physical Web writes or the iPhone Bluetooth transport. Refer to acceptance.md for installed-image and device evidence.
+
+## Refresh controls and parking templates
+
+Refresh settings use an effective-rule summary, common interval presets, daily times, optional live-clock updates and quiet-hour explanations. Manual display update and ghost clearing remain device-management actions. See [refresh management](refresh-management.md) for exact semantics.
+
+New page creation offers the existing layout and a dual-phone template. The dual layout places two visible phone numbers over separate `tel:` QR codes. Each QR references its own phone item by `phoneId`; editing a phone changes its dial target automatically. Duplicating a page remaps item identities and links. Removing a linked phone also removes its QR. Ordinary text QR items retain editable text and unchanged behavior. Scanning opens the phone's dial flow; the operating system may require call confirmation.
