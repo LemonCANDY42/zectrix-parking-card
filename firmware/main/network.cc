@@ -1,12 +1,13 @@
 #include "esp_event.h"
 #include "esp_http_server.h"
-#include "esp_mac.h"
 #include "esp_netif.h"
+#include "esp_timer.h"
 #include "esp_wifi.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
 #include "lwip/sockets.h"
 #include "manager.h"
+#include "mdns.h"
 #include <cstring>
 #include <mutex>
 
@@ -15,25 +16,99 @@ static httpd_handle_t server = nullptr;
 static bool initialized = false;
 static std::atomic<bool> started{false};
 static esp_netif_t *station = nullptr, *ap = nullptr;
-static std::string address = "192.168.4.1";
-static std::mutex address_mutex;
-static std::atomic<int> dns_socket{-1};
+static std::mutex network_mutex;
+static NetworkMode mode = NetworkMode::Off;
+static std::string address, active_ssid, failure;
+static note4::NetworkJoin join;
+static bool accepting = false, mdns_ready = false;
+static esp_event_handler_instance_t wifi_handler, ip_handler;
 static std::atomic<bool> dns_running{false};
 extern const uint8_t web_start[] asm("_binary_web_html_gz_start");
 extern const uint8_t web_end[] asm("_binary_web_html_gz_end");
+static uint64_t now_ms() { return esp_timer_get_time() / 1000; }
+static const char *mode_name(NetworkMode value) {
+  switch (value) {
+  case NetworkMode::Hotspot:
+    return "hotspot";
+  case NetworkMode::Mobile:
+    return "mobile";
+  case NetworkMode::Home:
+    return "home";
+  default:
+    return "off";
+  }
+}
+static void wifi_event(void *, esp_event_base_t, int32_t id, void *data) {
+  std::lock_guard<std::mutex> lock(network_mutex);
+  if (!started || mode == NetworkMode::Hotspot)
+    return;
+  if (id == WIFI_EVENT_STA_START) {
+    accepting = true;
+    join.start(now_ms());
+  } else if (id == WIFI_EVENT_STA_DISCONNECTED && accepting) {
+    const int reason =
+        static_cast<wifi_event_sta_disconnected_t *>(data)->reason;
+    failure = reason == WIFI_REASON_NO_AP_FOUND ? "network_not_found"
+              : (reason == WIFI_REASON_AUTH_FAIL ||
+                 reason == WIFI_REASON_4WAY_HANDSHAKE_TIMEOUT ||
+                 reason == WIFI_REASON_HANDSHAKE_TIMEOUT)
+                  ? "authentication_failed"
+                  : "connection_lost";
+    address.clear();
+    join.disconnected(now_ms());
+  }
+}
 static void ip_event(void *, esp_event_base_t, int32_t id, void *data) {
+  std::lock_guard<std::mutex> lock(network_mutex);
+  if (!started || !accepting || mode == NetworkMode::Hotspot || join.failed)
+    return;
   if (id == IP_EVENT_STA_GOT_IP) {
-    auto event = (ip_event_got_ip_t *)data;
+    auto event = static_cast<ip_event_got_ip_t *>(data);
+    if (event->esp_netif != station)
+      return;
     char buffer[32];
     snprintf(buffer, sizeof(buffer), IPSTR, IP2STR(&event->ip_info.ip));
-    std::lock_guard<std::mutex> lock(address_mutex);
     address = buffer;
+    failure.clear();
+    join.connected();
+  } else if (id == IP_EVENT_STA_LOST_IP) {
+    address.clear();
+    failure = "ip_address_lost";
+    join.disconnected(now_ms());
   }
 }
 bool network_active() { return started.load(); }
 std::string network_address() {
-  std::lock_guard<std::mutex> lock(address_mutex);
+  std::lock_guard<std::mutex> lock(network_mutex);
   return address;
+}
+Json network_status() {
+  std::lock_guard<std::mutex> lock(network_mutex);
+  Json j(cJSON_CreateObject());
+  cJSON_AddStringToObject(j.get(), "mode", mode_name(mode));
+  cJSON_AddStringToObject(
+      j.get(), "state",
+      !started ? (mode == NetworkMode::Off ? "off" : "failed")
+      : mode == NetworkMode::Hotspot || join.ready ? "connected"
+      : join.failed                                ? "failed"
+                                                   : "connecting");
+  cJSON_AddStringToObject(j.get(), "ssid", active_ssid.c_str());
+  cJSON_AddStringToObject(j.get(), "address", address.c_str());
+  cJSON_AddStringToObject(j.get(), "error", failure.c_str());
+  cJSON_AddNumberToObject(j.get(), "attempts", join.attempts);
+  cJSON_AddBoolToObject(j.get(), "mdns", mdns_ready && !address.empty());
+  return j;
+}
+void network_tick() {
+  std::lock_guard<std::mutex> lock(network_mutex);
+  if (!started || !accepting || mode == NetworkMode::Hotspot)
+    return;
+  if (join.poll(now_ms()) && esp_wifi_connect() != ESP_OK) {
+    failure = "connection_start_failed";
+    join.disconnected(now_ms());
+  }
+  if (join.failed && failure.empty())
+    failure = "connection_timeout";
 }
 static void headers(httpd_req_t *req) {
   httpd_resp_set_hdr(req, "Cache-Control", "no-store");
@@ -74,7 +149,7 @@ static esp_err_t command(httpd_req_t *req) {
   if (origin[0] && std::string(origin) != "http://" + std::string(host))
     return httpd_resp_send_err(req, HTTPD_403_FORBIDDEN, "Origin rejected");
   std::string hostname(host);
-  if (hostname != "192.168.4.1" && hostname != network_address())
+  if (!note4::network_host_allowed(hostname, network_address()))
     return httpd_resp_send_err(req, HTTPD_403_FORBIDDEN,
                                "Use device IP address");
   std::string body(req->content_len, '\0');
@@ -115,7 +190,6 @@ static void dns_loop(void *) {
     vTaskDelete(nullptr);
     return;
   }
-  dns_socket = fd;
   while (started) {
     uint8_t buf[512];
     sockaddr_in from = {};
@@ -142,14 +216,30 @@ static void dns_loop(void *) {
     sendto(fd, buf, end + sizeof(answer), 0, (sockaddr *)&from, fromlen);
   }
   close(fd);
-  dns_socket = -1;
   dns_running = false;
   vTaskDelete(nullptr);
 }
-std::string network_start(const std::string &ssid, const std::string &password,
+std::string network_start(NetworkMode requested, const std::string &ssid,
+                          const std::string &password,
                           const std::string &ap_password) {
   if (started)
+    return "management_already_open";
+  if (requested == NetworkMode::Off)
     return {};
+  {
+    std::lock_guard<std::mutex> lock(network_mutex);
+    mode = requested;
+    active_ssid = requested == NetworkMode::Hotspot ? "NOTE4-Manager" : ssid;
+    address.clear();
+    failure.clear();
+    accepting = false;
+    join = {};
+  }
+  if (requested != NetworkMode::Hotspot && ssid.empty()) {
+    std::lock_guard<std::mutex> lock(network_mutex);
+    failure = "profile_not_configured";
+    return failure;
+  }
   if (!initialized) {
     ESP_ERROR_CHECK(esp_netif_init());
     auto e = esp_event_loop_create_default();
@@ -160,41 +250,63 @@ std::string network_start(const std::string &ssid, const std::string &password,
     wifi_init_config_t init = WIFI_INIT_CONFIG_DEFAULT();
     ESP_ERROR_CHECK(esp_wifi_init(&init));
     ESP_ERROR_CHECK(esp_wifi_set_storage(WIFI_STORAGE_RAM));
-    ESP_ERROR_CHECK(esp_event_handler_register(IP_EVENT, IP_EVENT_STA_GOT_IP,
-                                               ip_event, nullptr));
     initialized = true;
   }
-  wifi_config_t ap_config = {};
-  strcpy((char *)ap_config.ap.ssid, "NOTE4-Manager");
-  strncpy((char *)ap_config.ap.password, ap_password.c_str(),
-          sizeof(ap_config.ap.password) - 1);
-  ap_config.ap.ssid_len = strlen((char *)ap_config.ap.ssid);
-  ap_config.ap.channel = 6;
-  ap_config.ap.max_connection = 2;
-  ap_config.ap.authmode = WIFI_AUTH_WPA2_PSK;
-  ap_config.ap.pmf_cfg.capable = true;
-  if (esp_wifi_set_mode(ssid.empty() ? WIFI_MODE_AP : WIFI_MODE_APSTA) !=
-      ESP_OK)
+  const bool hotspot = requested == NetworkMode::Hotspot;
+  if (esp_wifi_set_mode(hotspot ? WIFI_MODE_AP : WIFI_MODE_STA) != ESP_OK)
     return "wifi_mode_failed";
-  if (esp_wifi_set_config(WIFI_IF_AP, &ap_config) != ESP_OK)
-    return "ap_config_failed";
-  if (!ssid.empty()) {
-    wifi_config_t sta = {};
-    strncpy((char *)sta.sta.ssid, ssid.c_str(), sizeof(sta.sta.ssid));
-    strncpy((char *)sta.sta.password, password.c_str(),
-            sizeof(sta.sta.password));
-    sta.sta.pmf_cfg.capable = true;
-    if (esp_wifi_set_config(WIFI_IF_STA, &sta) != ESP_OK)
-      return "sta_config_failed";
+  wifi_config_t config = {};
+  if (hotspot) {
+    strcpy(reinterpret_cast<char *>(config.ap.ssid), "NOTE4-Manager");
+    strncpy(reinterpret_cast<char *>(config.ap.password), ap_password.c_str(),
+            sizeof(config.ap.password) - 1);
+    config.ap.ssid_len = strlen("NOTE4-Manager");
+    config.ap.channel = 6;
+    config.ap.max_connection = 2;
+    config.ap.authmode = WIFI_AUTH_WPA2_PSK;
+    config.ap.pmf_cfg.capable = true;
+  } else {
+    memcpy(config.sta.ssid, ssid.data(), ssid.size());
+    memcpy(config.sta.password, password.data(), password.size());
+    config.sta.pmf_cfg.capable = true;
+    config.sta.threshold.authmode =
+        password.empty() ? WIFI_AUTH_OPEN : WIFI_AUTH_WPA2_PSK;
   }
-  if (esp_wifi_start() != ESP_OK)
-    return "wifi_start_failed";
+  if (esp_wifi_set_config(hotspot ? WIFI_IF_AP : WIFI_IF_STA, &config) !=
+      ESP_OK)
+    return "wifi_config_failed";
+  {
+    std::lock_guard<std::mutex> lock(network_mutex);
+    mode = requested;
+    active_ssid = hotspot ? "NOTE4-Manager" : ssid;
+    address = hotspot ? "192.168.4.1" : "";
+    failure.clear();
+    accepting = false;
+    join = {};
+  }
+  ESP_ERROR_CHECK(esp_event_handler_instance_register(
+      WIFI_EVENT, ESP_EVENT_ANY_ID, wifi_event, nullptr, &wifi_handler));
+  ESP_ERROR_CHECK(esp_event_handler_instance_register(
+      IP_EVENT, ESP_EVENT_ANY_ID, ip_event, nullptr, &ip_handler));
   started = true;
-  if (!ssid.empty())
-    esp_wifi_connect();
-  dns_running = true;
-  if (xTaskCreate(dns_loop, "note4_dns", 3072, nullptr, 3, nullptr) != pdPASS)
-    dns_running = false;
+  if (esp_wifi_start() != ESP_OK) {
+    network_stop();
+    return "wifi_start_failed";
+  }
+  if (mdns_init() == ESP_OK) {
+    mdns_ready = true;
+    if (mdns_hostname_set("note4") != ESP_OK ||
+        mdns_instance_name_set("NOTE4 Manager") != ESP_OK ||
+        mdns_service_add(nullptr, "_http", "_tcp", 80, nullptr, 0) != ESP_OK) {
+      mdns_free();
+      mdns_ready = false;
+    }
+  }
+  if (hotspot) {
+    dns_running = true;
+    if (xTaskCreate(dns_loop, "note4_dns", 3072, nullptr, 3, nullptr) != pdPASS)
+      dns_running = false;
+  }
   httpd_config_t cfg = HTTPD_DEFAULT_CONFIG();
   cfg.stack_size = 8192;
   cfg.max_uri_handlers = 8;
@@ -209,25 +321,42 @@ std::string network_start(const std::string &ssid, const std::string &password,
   api.uri = "/api/v1/rpc";
   api.method = HTTP_POST;
   api.handler = command;
-  httpd_register_uri_handler(server, &api);
   httpd_uri_t root = {};
   root.uri = "/*";
   root.method = HTTP_GET;
   root.handler = page;
-  httpd_register_uri_handler(server, &root);
+  if (httpd_register_uri_handler(server, &api) != ESP_OK ||
+      httpd_register_uri_handler(server, &root) != ESP_OK) {
+    network_stop();
+    return "http_route_failed";
+  }
   return {};
 }
 void network_stop() {
-  started = false;
+  const bool running = started.exchange(false);
   if (server) {
     httpd_stop(server);
     server = nullptr;
   }
-  if (initialized)
+  if (mdns_ready) {
+    mdns_free();
+    mdns_ready = false;
+  }
+  if (running) {
     esp_wifi_stop();
+    esp_event_handler_instance_unregister(WIFI_EVENT, ESP_EVENT_ANY_ID,
+                                          wifi_handler);
+    esp_event_handler_instance_unregister(IP_EVENT, ESP_EVENT_ANY_ID,
+                                          ip_handler);
+  }
   while (dns_running)
     vTaskDelay(pdMS_TO_TICKS(20));
-  std::lock_guard<std::mutex> lock(address_mutex);
-  address = "192.168.4.1";
+  std::lock_guard<std::mutex> lock(network_mutex);
+  mode = NetworkMode::Off;
+  accepting = false;
+  address.clear();
+  active_ssid.clear();
+  failure.clear();
+  join = {};
 }
 } // namespace manager

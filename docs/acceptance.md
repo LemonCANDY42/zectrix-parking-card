@@ -38,3 +38,7 @@ Current installed image hashes:
 37d280933d6cbbe68b669cff7594c189d79797074a617a4e463e322c414ae766  partition-table.bin
 50bb3d1fa8de73eb8f7975ce8793517b07c730f3878730c4a9a8f034f02e791a  note4_manager.bin
 ```
+
+## Three-mode networking follow-up
+
+Three explicit menu modes, two private revisioned profiles, bounded station reconnection, DHCP address/URL QR display and mDNS discovery have been implemented and built. Native network policy/profile tests passed; the Web suite now has 11 passing tests. The new profile dialog was checked using a localhost fixture, including a 390×844 layout and preserving an existing password without reading it back. These are implementation/preview results, not router acceptance. USB installation of this follow-up is pending; the installed hashes above still describe the preceding image.

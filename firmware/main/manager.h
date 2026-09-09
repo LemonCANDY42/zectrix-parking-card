@@ -55,9 +55,12 @@ void transport_activity();
 bool begin_transfer();
 void end_transfer();
 void pairing_code(uint32_t code);
-std::string network_start(const std::string &ssid, const std::string &password,
+enum class NetworkMode { Off, Hotspot, Mobile, Home };
+std::string network_start(NetworkMode mode, const std::string &ssid, const std::string &password,
                           const std::string &ap_password);
 void network_stop();
+void network_tick();
+Json network_status();
 std::string network_address();
 bool network_active();
 void ble_start();

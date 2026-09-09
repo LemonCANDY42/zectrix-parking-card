@@ -56,7 +56,7 @@ The recovery script checks the same device and backup hash, writes the entire or
 ## Lifecycle and scheduling
 
 - Static parking: no automatic radio start; 30 seconds idle to deep sleep; unchanged visible pixels do not refresh.
-- Management: BLE and optional Wi-Fi/AP are explicit menu actions; five minutes idle to exit/sleep. External power does not imply continuous management; an explicit setting enables it.
+- Management: BLE and the three separate Wi-Fi modes are explicit menu actions; five minutes idle to exit/sleep. External power does not imply continuous management; an explicit setting enables it.
 - Schedules: interval >= 60 seconds, up to 24 local daily times, five event flags, optional quiet window. Due triggers coalesce. Clock changes recompute the next deadline without replaying every missed interval.
 - The device overlays one optional ASCII clock rectangle locally. Editable Chinese text is rasterized by the editor and transmitted with the frame. Date/time are minute-granular; parking/update regions show the recorded timestamp. Unset clock displays `--:--`.
 - Deep sleep powers down display, audio, NFC and radios while holding the battery latch. DOWN and OK wake; UP is not promised. A held wake key is consumed until released.
@@ -75,3 +75,5 @@ Menu and management clicks dispatch on debounced release without the 350 ms doub
 Management access details own the screen until an explicit client save/refresh. Background charge, clock and schedule events do not replace the access-code screen. Their pending reasons are consumed so suppressed UI work cannot prevent the management idle timeout. Device state is still refreshed when returning to its card.
 
 For iPhone signing, choose the development team's identifier from the provisioning profile or Xcode account, not the identifier printed in parentheses on an Apple Development certificate. Existing Xcode-managed profiles require automatic signing. Pass the machine's team as a local build override; do not hard-code it in the public project.
+
+Three-mode Wi-Fi behavior, configuration, discovery, migration and acceptance are documented in [network-modes.md](network-modes.md). Station modes no longer implicitly keep a hotspot running.

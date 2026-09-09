@@ -75,6 +75,7 @@ export interface DeviceStatus {
   rtcDetected: boolean;
   nfcDetected: boolean;
   hardwareAcceptance: string;
+  network?: import("./network").NetworkStatus;
 }
 export const uuid = () => {
   // crypto.randomUUID is unavailable on device-hosted HTTP origins.

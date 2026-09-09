@@ -25,7 +25,8 @@ The user opens management physically. `claim.begin` with `payload.code` matching
 | `sleep` | `{}` | Sleeps once transfer, write and display activity is complete |
 | `time.set` | `{epoch}` | Sets system time and RTC, recalculates scheduler |
 | `parking.start` | `{}` | Records current parking timestamp |
-| `network.configure` | `{ssid,password}` | Applies on next Wi-Fi management window |
+| `network.get` | `{}` | `{revision,healthy,mobile:{ssid,hasPassword},home:{ssid,hasPassword},active}`; never returns passwords |
+| `network.configure` | `{profile:"mobile" or "home",expectedRevision,ssid,password?}` | Updates one saved profile for its next management window; omitted password preserves it only for unchanged SSID; empty password explicitly means open network; empty SSID clears the profile |
 | `diagnostics` | `{}` | RTC/NFC reads and LED command; confirm physically |
 | `audio.test` | `{}` | Output request and microphone RMS; confirm physically |
 
@@ -48,3 +49,9 @@ All integers are unsigned 32-bit little-endian; CRC is IEEE CRC32. Packet operat
 7. RX `[6]` ends/aborts a completed or receiving transfer; processing work cannot be aborted mid-commit.
 
 With-response writes provide per-chunk acknowledgment. The app validates offsets and response CRC, then sends 6. A 15-second packet timeout or disconnect drops partial transport data. A started main-task commit is allowed to finish; disconnect never frees a queued request still in use. Radio closure waits for active transport ownership to end. No wireless wake from deep sleep or OTA is provided.
+
+## Network profiles and discovery
+
+`status.network` contains `mode` (`off`, `hotspot`, `mobile`, `home`), `state` (`off`, `connecting`, `connected`, `failed`), SSID, current address, failure reason, attempt count and `mdns` readiness. No saved password is exposed. HTTP RPC accepts the current IP or `note4.local` (case-insensitive, optional port 80), while retaining the existing same-origin check and authorization token.
+
+Network revisions are independent of card revisions. `network_revision_conflict` requires rereading profiles; `network_profile_required` rejects the previous ambiguous single-profile API. `network_save_failed` means persistence was not confirmed: reboot and reread before editing again. The active radio credentials are a session snapshot and never change under an in-flight transfer. Switching modes is a physical menu action. See [network modes](network-modes.md).

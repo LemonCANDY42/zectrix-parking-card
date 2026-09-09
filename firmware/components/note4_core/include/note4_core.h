@@ -53,6 +53,22 @@ private:
   bool armed_, down_, long_sent_ = false, pending_click_ = false;
   uint64_t pressed_ = 0, released_ = 0;
 };
+bool network_host_allowed(std::string host, const std::string &address);
+// One bounded join/recovery attempt: three association tries, at most 30
+// seconds.
+class NetworkJoin {
+public:
+  void start(uint64_t now);
+  void connected();
+  void disconnected(uint64_t now);
+  bool poll(uint64_t now); // true means issue one esp_wifi_connect
+  bool ready = false, failed = false;
+  unsigned attempts = 0;
+
+private:
+  uint64_t deadline = 0, retry_at = 0;
+  bool pending = false;
+};
 struct DirtyRect {
   int x = 0, y = 0, width = 0, height = 0;
 };

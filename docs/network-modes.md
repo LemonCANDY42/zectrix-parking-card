@@ -1,0 +1,40 @@
+# NOTE4 network modes
+
+The device menu owns network selection. The same authenticated Web/RPC service is used in all three modes; the firmware does not bridge the two router networks or provide Internet routing.
+
+| Device menu | Radio mode | Access path |
+|---|---|---|
+| Device hotspot | AP only | Join NOTE4-Manager using the on-screen device password, then open http://192.168.4.1 |
+| Mobile Wi-Fi (U60 Pro) | Station only | Join the same U60 network; use the DHCP address shown by NOTE4 |
+| Home Wi-Fi (Xiaomi) | Station only | Join the same home LAN; use the DHCP address shown by NOTE4 |
+
+The entry is **Wi-Fi + Web management** in the main device menu. UP/DOWN selects an option; OK selects; a two-second OK hold returns from the network submenu to the main menu. The hotspot remains available as a manual recovery path when router credentials are wrong or unavailable. An unconfigured router profile reports failure without creating a hotspot automatically; Bluetooth management remains available.
+
+## Configure once
+
+1. Open device hotspot or Bluetooth management and complete normal device authorization.
+2. In the shared editor, expand **设备与网络**, select **管理两组 Wi-Fi**.
+3. Select the mobile or home profile and enter its SSID/password. An empty password preserves the existing password only when the SSID is unchanged. Explicitly select the open-network checkbox for a network without a password.
+4. Save. The current management session is not disconnected. Return to the device menu and select the intended mode to apply it.
+
+Changing one profile preserves the other. Clearing a profile clears its SSID and password but preserves cards. Passwords are neither returned by network.get nor included in card imports/exports. Network configuration has its own revision: stale updates are rejected, and the editor must reload profiles before retrying.
+
+Profiles are saved together in one NVS value (`net_profiles`) and published to runtime only after a successful write/commit. A write error blocks further profile edits until reboot and reread rather than claiming a confirmed save. They are not compiled into firmware. NVS is not encrypted on this device; physical Flash backups must remain private. The original single Wi-Fi configuration, if present, migrates into the Home slot without initiating a connection. Normal custom-data reset clears both profiles and legacy credentials.
+
+## Discovery and connection state
+
+The management screen shows the selected mode, status, SSID, current IPv4 address and a URL QR code with a four-module quiet zone. It displays `http://note4.local` when mDNS initialization succeeded and an IP is available. The IP/QR path remains available when multicast name discovery is blocked or a hostname conflict occurs. mDNS availability is a service-start status, not proof that every client can resolve it.
+
+Station mode uses DHCP. For a stable IP, reserve the device address on the router; the firmware does not assume that the gateway is the device address or force a static subnet. Association is attempted at most three times with a one-second retry delay, inside a 30-second connection/DHCP deadline. A disconnect after success begins one new bounded recovery window. Failure retains credentials and prompts use of the device hotspot through the menu; it does not switch to another saved router silently. Obtaining an IP does not test Internet access, because Internet is unnecessary.
+
+The ESP32-S3 requires a compatible 2.4 GHz SSID. Clients may use the same router's 5 GHz band if the LAN is bridged. Guest isolation, wireless-client isolation or separate VLANs can prevent access even though both devices are associated; use a common LAN or the device hotspot.
+
+Management keeps the access screen visible while background charge/clock/schedule events occur. Connection changes redraw it through the shared partial-refresh owner, without renewing idle time. Default management idle timeout remains five minutes; explicit powered-management settings remain supported. Deep sleep provides no Web service or remote wake.
+
+## Scope and acceptance
+
+Router NFC one-touch joining and a NOTE4 NFC URL shortcut are not implemented by this change. NFC remains a separately tested future convenience, not a prerequisite for these modes.
+
+Host tests cover join/recovery bounds, DHCP timeout, allowed HTTP Host names, profile isolation/redaction, secret-preserving updates, persistence serialization and revision conflicts. The shared editor was checked with a localhost fixture at a 390×844 viewport. This fixture is not device authentication or radio acceptance. AP discovery, both routers, DHCP, mDNS, real QR scanning, reconnects and all management transitions still require physical acceptance. The user has currently paused Mac Wi-Fi switching and iPhone device use.
+
+Dependencies: Espressif mDNS 1.9.1 and QR code 0.1.0~2, resolved and hashed in firmware/dependencies.lock. See the official [mDNS component](https://components.espressif.com/components/espressif/mdns/versions/1.9.1) and [QR component](https://components.espressif.com/components/espressif/qrcode/versions/0.1.0~2).

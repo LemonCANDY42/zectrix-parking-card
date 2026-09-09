@@ -42,7 +42,7 @@ Do not commit files from `local/`, API keys, Wi-Fi credentials, Flash backups, N
 
 ## Firmware boundary
 
-The standalone manager is under development and is not yet hardware-accepted. It provides a device-hosted Web editor and an iPhone BLE client. USB installation requires a verified full 16 MiB original backup and targets the monochrome NOTE4 only. See [build and lifecycle documentation](docs/development-plan.md), [the protocol](docs/protocol.md), [buttons](docs/buttons.md), and [acceptance evidence](docs/acceptance.md).
+The standalone manager is under development and is not yet hardware-accepted. It provides a device-hosted Web editor and an iPhone BLE client. USB installation requires a verified full 16 MiB original backup and targets the monochrome NOTE4 only. See [build and lifecycle documentation](docs/development-plan.md), [the protocol](docs/protocol.md), [buttons](docs/buttons.md), [three network modes](docs/network-modes.md), and [acceptance evidence](docs/acceptance.md).
 
 ## License
 

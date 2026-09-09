@@ -9,8 +9,10 @@
 #include "freertos/queue.h"
 #include "freertos/semphr.h"
 #include "manager.h"
+#include "network_profiles.h"
 #include "nvs.h"
 #include "nvs_flash.h"
+#include "qrcode.h"
 #include "rtc_pcf8563.h"
 #include "zectrix_board.h"
 #include "zectrix_board_config.h"
@@ -39,8 +41,11 @@ static std::atomic<unsigned> transfers{0};
 static std::atomic<uint64_t> transport_touch{0};
 static std::atomic<uint32_t> passkey{0};
 static nvs_handle_t auth_nvs;
-static std::string admin_token, ap_password, access_code, wifi_ssid,
-    wifi_password, last_error;
+static std::string admin_token, ap_password, access_code, last_error;
+static NetworkProfiles profiles;
+static bool profiles_healthy = true, network_menu = false;
+static int selected_network = 0;
+static std::string shown_network;
 static std::string claim_id;
 static bool claim_approved = false, reset_confirm = false, force_full = false,
             shutdown_pending = false, sleep_pending = false;
@@ -224,32 +229,92 @@ static void render_text(const std::vector<std::string> &lines) {
 }
 static void draw_menu() {
   std::vector<std::string> lines;
-  for (int i = 0; i < menu_count; ++i)
-    lines.push_back(std::string(i == selected_menu ? "> " : "  ") +
-                    menu_entries[i]);
-  if (!store.healthy)
-    lines.push_back("Storage needs initialization");
+  if (network_menu) {
+    const char *entries[] = {"Device hotspot", "Mobile Wi-Fi (U60 Pro)",
+                             "Home Wi-Fi (Xiaomi)", "Back"};
+    for (int i = 0; i < 4; ++i)
+      lines.push_back(std::string(i == selected_network ? "> " : "  ") +
+                      entries[i]);
+    lines.push_back("Router Wi-Fi must use 2.4 GHz");
+    lines.push_back("Profiles: configure from Web");
+  } else {
+    for (int i = 0; i < menu_count; ++i)
+      lines.push_back(std::string(i == selected_menu ? "> " : "  ") +
+                      menu_entries[i]);
+    if (!store.healthy)
+      lines.push_back("Storage needs initialization");
+  }
   render_text(lines);
+}
+static void draw_access_qr(esp_qrcode_handle_t qr) {
+  auto &canvas = *canvas_buffer;
+  const int size = esp_qrcode_get_size(qr);
+  const int scale = 116 / (size + 8);
+  if (scale < 2)
+    return;
+  const int left = 268 + (116 - (size + 8) * scale) / 2;
+  canvas.FillRect(268, 158, 116, 116, false);
+  for (int y = 0; y < size; ++y)
+    for (int x = 0; x < size; ++x)
+      if (esp_qrcode_get_module(qr, x, y))
+        canvas.FillRect(left + (x + 4) * scale, 158 + (y + 4) * scale, scale,
+                        scale, true);
 }
 static void draw_management() {
-  std::vector<std::string> lines = {"Management open (5 min idle)",
-                                    "Access code: " + access_code};
-  if (network_active()) {
-    lines.push_back("Wi-Fi: NOTE4-Manager");
-    lines.push_back("Wi-Fi key: " + ap_password);
-    lines.push_back("Web: http://" + network_address());
-  } else {
-    lines.push_back("Bluetooth only");
-    lines.push_back("Wi-Fi available from menu");
-  }
-  lines.push_back("OK hold: menu / close access");
-  auto code = passkey.load();
-  if (code)
-    lines.push_back("Bluetooth PIN: " + std::to_string(code));
-  render_text(lines);
+  auto net = network_status();
+  shown_network = dump(net.get());
+  auto &canvas = *canvas_buffer;
+  canvas.Clear();
+  canvas.Text(16, 14, "NOTE4 / MANAGER", 2);
+  canvas.Line(16, 51, 384, 51);
+  const auto mode = str(net.get(), "mode"), state = str(net.get(), "state");
+  const std::string title = mode == "hotspot"  ? "Device hotspot"
+                            : mode == "mobile" ? "Mobile Wi-Fi / U60 Pro"
+                            : mode == "home"   ? "Home Wi-Fi / Xiaomi"
+                                               : "Bluetooth management";
+  canvas.Text(16, 62, title.c_str());
+  canvas.Text(16, 86,
+              (mode == "off" ? "Wi-Fi available from menu" : "Status: " + state)
+                  .c_str());
+  std::string name = str(net.get(), "ssid");
+  if (name.size() > 38)
+    name = name.substr(0, 35) + "...";
+  canvas.Text(16, 110, name.c_str());
+  const auto address = str(net.get(), "address");
+  if (!address.empty()) {
+    const auto url = "http://" + address;
+    canvas.Text(16, 134, url.c_str());
+    auto config = ESP_QRCODE_CONFIG_DEFAULT();
+    config.display_func = draw_access_qr;
+    config.max_qrcode_version = 3;
+    esp_qrcode_generate(&config, url.c_str());
+  } else if (state == "failed")
+    canvas.Text(16, 134, "Hold OK: choose hotspot");
+  canvas.Text(16, 160, ("Access code: " + access_code).c_str());
+  if (mode == "hotspot") {
+    canvas.Text(16, 184, "Wi-Fi key:");
+    canvas.Text(16, 208, ap_password.c_str());
+  } else if (!str(net.get(), "error").empty()) {
+    canvas.Text(16, 184, str(net.get(), "error").c_str());
+  } else if (!last_error.empty()) {
+    canvas.Text(16, 184, last_error.c_str());
+  } else if (boolean(net.get(), "mdns"))
+    canvas.Text(16, 184, "http://note4.local");
+  if (passkey.load())
+    canvas.Text(16, 234,
+                ("BLE PIN: " + std::to_string(passkey.load())).c_str());
+  else
+    canvas.Text(16, 234, "OK hold: menu");
+  canvas.Text(16, 280,
+              lifecycle.powered_management ? "Idle 5 min / powered: stay open"
+                                           : "Closes after 5 min idle");
+  present_frame(
+      std::vector<uint8_t>(canvas.data(), canvas.data() + canvas.size()), false,
+      false, false);
 }
-static void begin_management(bool wifi) {
+static void begin_management(NetworkMode requested) {
   close_pending = false;
+  network_menu = false;
   lifecycle.state = note4::State::Management;
   lifecycle.activity(millis());
   open = true;
@@ -258,9 +323,13 @@ static void begin_management(bool wifi) {
   claim_id.clear();
   claim_approved = false;
   ble_start();
-  if (wifi) {
-    last_error = network_start(wifi_ssid, wifi_password, ap_password);
-  }
+  if (requested != NetworkMode::Off) {
+    const auto &profile =
+        requested == NetworkMode::Mobile ? profiles.mobile : profiles.home;
+    last_error =
+        network_start(requested, profile.ssid, profile.password, ap_password);
+  } else
+    last_error.clear();
   draw_management();
 }
 static bool close_management() {
@@ -390,6 +459,7 @@ static Json status_json() {
   cJSON_AddStringToObject(
       result.get(), "address",
       (network_active() ? network_address() : std::string()).c_str());
+  cJSON_AddItemToObject(result.get(), "network", network_status().release());
   cJSON_AddBoolToObject(result.get(), "rtcDetected", board.rtc() != nullptr);
   cJSON_AddBoolToObject(result.get(), "nfcDetected", board.nfc() != nullptr);
   cJSON_AddStringToObject(result.get(), "hardwareAcceptance", "pending");
@@ -551,18 +621,29 @@ static std::string handle(const std::string &body, bool) {
     trigger(note4::Clock, true);
     return reply(r, status_json());
   }
+  if (op == "network.get") {
+    auto data = profiles_json(profiles, false);
+    cJSON_AddBoolToObject(data.get(), "healthy", profiles_healthy);
+    cJSON_AddItemToObject(data.get(), "active", network_status().release());
+    return reply(r, std::move(data));
+  }
   if (op == "network.configure") {
-    auto ssid = str(payload, "ssid"), password = str(payload, "password");
-    if (ssid.size() > 32 || password.size() > 63 ||
-        (!password.empty() && password.size() < 8))
-      return fail("invalid_wifi_credentials");
-    wifi_ssid = ssid;
-    wifi_password = password;
-    nvs_save("ssid", ssid);
-    nvs_save("wifi_pwd", password);
-    return reply(r,
-                 Json(cJSON_Parse(
-                     R"({"saved":true,"applies":"next_management_window"})")));
+    if (!profiles_healthy)
+      return fail("network_profiles_recovery_required");
+    NetworkProfiles candidate;
+    std::string error;
+    if (!profiles_update(profiles, payload, candidate, error))
+      return fail(error);
+    auto serialized = dump(profiles_json(candidate, true).get());
+    if (nvs_set_str(auth_nvs, "net_profiles", serialized.c_str()) != ESP_OK ||
+        nvs_commit(auth_nvs) != ESP_OK) {
+      profiles_healthy = false;
+      return fail("network_save_failed");
+    }
+    profiles = std::move(candidate);
+    auto data = profiles_json(profiles, false);
+    cJSON_AddStringToObject(data.get(), "applies", "next_management_window");
+    return reply(r, std::move(data));
   }
   if (op == "diagnostics")
     return reply(r, diagnostics());
@@ -581,7 +662,7 @@ static void action(const std::string &name) {
     force_full = true;
     trigger(note4::Button, true);
   } else if (name == "manage")
-    begin_management(false);
+    begin_management(NetworkMode::Off);
   else if (name == "sleep")
     sleep_pending = true;
 }
@@ -607,8 +688,9 @@ static void button(int key, note4::Gesture gesture) {
         ble_forget();
         admin_token = token_hex(32);
         nvs_save("token", admin_token);
-        wifi_ssid.clear();
-        wifi_password.clear();
+        profiles = {};
+        profiles_healthy = true;
+        nvs_save("net_profiles", dump(profiles_json(profiles, true).get()));
         nvs_save("ssid", "");
         nvs_save("wifi_pwd", "");
         parked_at = 0;
@@ -627,13 +709,17 @@ static void button(int key, note4::Gesture gesture) {
     return;
   }
   if (key == 2 && gesture == note4::Gesture::LongPress) {
-    if (lifecycle.state == note4::State::Menu) {
+    if (lifecycle.state == note4::State::Menu && network_menu) {
+      network_menu = false;
+      draw_menu();
+    } else if (lifecycle.state == note4::State::Menu) {
       lifecycle.state = note4::State::Display;
       refresh_card(false);
     } else {
       close_pending = true;
       lifecycle.state = note4::State::Menu;
       selected_menu = 0;
+      network_menu = false;
       draw_menu();
     }
     return;
@@ -641,6 +727,19 @@ static void button(int key, note4::Gesture gesture) {
   if (lifecycle.state == note4::State::Menu) {
     if (gesture != note4::Gesture::Click)
       return;
+    if (network_menu) {
+      if (key < 2) {
+        selected_network = (selected_network + (key == 0 ? -1 : 1) + 4) % 4;
+        draw_menu();
+      } else if (selected_network == 3) {
+        network_menu = false;
+        draw_menu();
+      } else
+        begin_management(selected_network == 0   ? NetworkMode::Hotspot
+                         : selected_network == 1 ? NetworkMode::Mobile
+                                                 : NetworkMode::Home);
+      return;
+    }
     if (key < 2) {
       selected_menu =
           (selected_menu + (key == 0 ? -1 : 1) + menu_count) % menu_count;
@@ -649,10 +748,12 @@ static void button(int key, note4::Gesture gesture) {
     }
     switch (selected_menu) {
     case 0:
-      begin_management(false);
+      begin_management(NetworkMode::Off);
       break;
     case 1:
-      begin_management(true);
+      network_menu = true;
+      selected_network = 0;
+      draw_menu();
       break;
     case 2:
       lifecycle.state = note4::State::Display;
@@ -760,8 +861,16 @@ void run() {
     ap_password = token_hex(6);
     nvs_save("ap_password", ap_password);
   }
-  wifi_ssid = nvs_string("ssid");
-  wifi_password = nvs_string("wifi_pwd");
+  const auto saved_profiles = nvs_string("net_profiles");
+  if (!saved_profiles.empty()) {
+    Json parsed(cJSON_Parse(saved_profiles.c_str()));
+    profiles_healthy = profiles_load(parsed.get(), profiles);
+  } else {
+    // Legacy credentials are retained in the Home slot; no automatic
+    // connection.
+    profiles.home = {nvs_string("ssid"), nvs_string("wifi_pwd")};
+    nvs_save("net_profiles", dump(profiles_json(profiles, true).get()));
+  }
   ESP_ERROR_CHECK(board.Init(false));
   store.init();
   canvas_buffer.reset(new (std::nothrow) ZectrixCanvas);
@@ -837,6 +946,13 @@ void run() {
       button(i, trackers[i].update(!stable[i], now, immediate));
     }
     ble_tick();
+    network_tick();
+    if (open && lifecycle.state == note4::State::Management && !visible_card &&
+        claim_id.empty()) {
+      auto current_network = network_status();
+      if (dump(current_network.get()) != shown_network)
+        draw_management();
+    }
     if (close_pending)
       close_management();
     if (passkey.load() != shown_pin && open && claim_id.empty()) {
@@ -871,9 +987,12 @@ void run() {
         claim_id.empty()) {
       auto reasons = lifecycle.take_refresh();
       // Keep access details readable until an explicit client save/refresh.
-      // Background charge/clock/schedule work must not hide the only access code.
-      const bool access_screen = lifecycle.state == note4::State::Management && !visible_card;
-      if (reasons && (!access_screen || (reasons & (note4::Saved | note4::Client)))) {
+      // Background charge/clock/schedule work must not hide the only access
+      // code.
+      const bool access_screen =
+          lifecycle.state == note4::State::Management && !visible_card;
+      if (reasons &&
+          (!access_screen || (reasons & (note4::Saved | note4::Client)))) {
         refresh_card(force_full);
         force_full = false;
       }

@@ -1,4 +1,5 @@
 import "./style.css";
+import { profilePayload, networkModes, networkStates, networkErrors, type NetworkProfiles, type ProfileName } from "./network";
 import {
   emptyState,
   parkingCard,
@@ -27,7 +28,7 @@ let state = emptyState(),
   renderVersion = 0,
   editVersion = 0;
 const app = document.querySelector<HTMLDivElement>("#app")!;
-app.innerHTML = `<header><a class="brand" href="#">NOTE4<span>独立卡片管理</span></a><span id="connection">尚未连接设备</span><button id="connect">连接设备</button></header><main><aside><div class="section-title">我的卡片 <span id="count">0 / 8</span></div><div id="cards"></div><button id="add" class="wide">＋ 新建停车牌</button><div class="aside-bottom"><button id="import">导入</button><button id="export">导出草稿</button><button id="read">重新读取</button></div></aside><section class="workspace"><div class="toolbar"><input id="name" aria-label="卡片名称" placeholder="选择或创建卡片"><button id="duplicate">复制</button><button id="move">上移</button><button id="delete">删除</button></div><div class="canvas-area"><div class="paper"><canvas id="canvas" width="400" height="300" aria-label="400 × 300 卡片预览"></canvas><div id="selection"></div></div><p class="caption">400 × 300 · 拖动组件移动位置，拖动右下角调整大小</p><p id="preview-error" role="alert"></p></div><div id="tools" class="tools"></div><div class="savebar"><div><strong id="saved">尚未读取设备</strong><small id="displayed">预览不代表设备已刷新</small></div><button id="save" class="primary">保存到设备</button><button id="refresh">立即上屏</button></div></section><aside class="properties"><details open><summary>组件属性</summary><div id="props">选择画布上的组件</div></details><details><summary>显示与刷新</summary><div id="settings"></div></details><details><summary>按键动作</summary><div id="buttons"></div><p class="hint">确认键长按 2 秒固定进入菜单。深睡用下键或确认键唤醒。</p></details><details><summary>设备与网络</summary><div id="device"><p>连接后读取真实状态</p></div><button id="time">使用手机／电脑时间校时</button><button id="parking">记录当前停车时间</button><button id="clear">全刷清残影</button><button id="wifi">配置 Wi-Fi</button><button id="diagnostics">基础检测</button><button id="audio">音频检测</button><button id="sleep">设备休眠</button><p class="hint">扬声器、麦克风及 NFC 仅基础检测，实机验收待完成。USB 电流不代表电池侧深睡电流。</p></details></aside></main><div id="toast" role="status" aria-live="polite"></div><dialog id="auth"><h2>连接你的 NOTE4</h2><p>长按设备确认键进入菜单，打开 Wi-Fi 或蓝牙管理。</p><div id="ble"></div><label>设备屏幕上的访问码<input id="code" inputmode="numeric" autocomplete="off"></label><p class="hint">提交后，请在设备上按确认键授权。</p><div class="actions"><button id="cancel">取消</button><button id="authorize" class="primary">请求授权</button></div></dialog><input id="file" type="file" accept="application/json" hidden>`;
+app.innerHTML = `<header><a class="brand" href="#">NOTE4<span>独立卡片管理</span></a><span id="connection">尚未连接设备</span><button id="connect">连接设备</button></header><main><aside><div class="section-title">我的卡片 <span id="count">0 / 8</span></div><div id="cards"></div><button id="add" class="wide">＋ 新建停车牌</button><div class="aside-bottom"><button id="import">导入</button><button id="export">导出草稿</button><button id="read">重新读取</button></div></aside><section class="workspace"><div class="toolbar"><input id="name" aria-label="卡片名称" placeholder="选择或创建卡片"><button id="duplicate">复制</button><button id="move">上移</button><button id="delete">删除</button></div><div class="canvas-area"><div class="paper"><canvas id="canvas" width="400" height="300" aria-label="400 × 300 卡片预览"></canvas><div id="selection"></div></div><p class="caption">400 × 300 · 拖动组件移动位置，拖动右下角调整大小</p><p id="preview-error" role="alert"></p></div><div id="tools" class="tools"></div><div class="savebar"><div><strong id="saved">尚未读取设备</strong><small id="displayed">预览不代表设备已刷新</small></div><button id="save" class="primary">保存到设备</button><button id="refresh">立即上屏</button></div></section><aside class="properties"><details open><summary>组件属性</summary><div id="props">选择画布上的组件</div></details><details><summary>显示与刷新</summary><div id="settings"></div></details><details><summary>按键动作</summary><div id="buttons"></div><p class="hint">确认键长按 2 秒固定进入菜单。深睡用下键或确认键唤醒。</p></details><details><summary>设备与网络</summary><div id="device"><p>连接后读取真实状态</p></div><button id="time">使用手机／电脑时间校时</button><button id="parking">记录当前停车时间</button><button id="clear">全刷清残影</button><button id="wifi">管理两组 Wi-Fi</button><button id="diagnostics">基础检测</button><button id="audio">音频检测</button><button id="sleep">设备休眠</button><p class="hint">扬声器、麦克风及 NFC 仅基础检测，实机验收待完成。USB 电流不代表电池侧深睡电流。</p></details></aside></main><div id="toast" role="status" aria-live="polite"></div><dialog id="auth"><h2>连接你的 NOTE4</h2><p>长按设备确认键进入菜单，打开 Wi-Fi 或蓝牙管理。</p><div id="ble"></div><label>设备屏幕上的访问码<input id="code" inputmode="numeric" autocomplete="off"></label><p class="hint">提交后，请在设备上按确认键授权。</p><div class="actions"><button id="cancel">取消</button><button id="authorize" class="primary">请求授权</button></div></dialog><dialog id="network-dialog"><h2>Wi-Fi 配置</h2><p>保存后，在 NOTE4 菜单选择对应网络。当前连接保持不变。</p><label>使用场景<select id="network-profile"><option value="mobile">移动 Wi-Fi · U60 Pro</option><option value="home">家庭 Wi-Fi · 小米</option></select></label><label>Wi-Fi 名称<input id="network-ssid" autocomplete="off" autocapitalize="none" spellcheck="false"></label><label>密码<input id="network-password" type="password" autocomplete="new-password" placeholder="同一网络留空则保留已保存密码"></label><label><input id="network-open" type="checkbox">这是无需密码的开放网络</label><p id="network-hint" class="hint" role="alert"></p><p class="hint">NOTE4 仅连接 2.4 GHz。设备热点无需此处配置；三种模式都在设备菜单切换。连接失败时可用设备热点重新配置。</p><div class="actions"><button id="network-forget">清除此配置</button><button id="network-cancel">取消</button><button id="network-save" class="primary">保存配置</button></div></dialog><input id="file" type="file" accept="application/json" hidden>`;
 const $ = <T extends HTMLElement = HTMLElement>(id: string) =>
   document.getElementById(id) as T;
 const card = () => state.cards.find((c) => c.id === state.activeId);
@@ -47,13 +48,18 @@ async function run(fn: () => Promise<void>) {
   if (busy) return;
   busy = true;
   document.body.classList.add("busy");
+  const networkControls = document.querySelectorAll<HTMLInputElement | HTMLSelectElement | HTMLButtonElement>("#network-dialog input, #network-dialog select, #network-dialog button");
+  networkControls.forEach(control => control.disabled = true);
   try {
     await fn();
   } catch (e) {
-    toast(e instanceof Error ? e.message : String(e));
+    const message = e instanceof Error ? e.message : String(e);
+    toast(message);
+    if ($<HTMLDialogElement>("network-dialog").open) $("network-hint").textContent = message;
   } finally {
     busy = false;
     document.body.classList.remove("busy");
+    networkControls.forEach(control => control.disabled = false);
   }
 }
 function changed() {
@@ -73,7 +79,7 @@ function showStatus(s: DeviceStatus) {
       ? "已上屏"
       : `尚未上屏 · 屏幕版本 ${s.displayedRevision}`;
   $("device").textContent =
-    `${s.state} · ${s.batteryValid ? s.batteryPercent + "%" : "电量未知"}${s.charging ? " · 充电中" : ""}\n${s.address || ""}\n${s.error || ""}`;
+    `${s.state} · ${s.batteryValid ? s.batteryPercent + "%" : "电量未知"}${s.charging ? " · 充电中" : ""}\n${s.network ? `${networkModes[s.network.mode] ?? s.network.mode} · ${networkStates[s.network.state] ?? s.network.state}\n${s.network.ssid}\n${s.network.mdns ? "http://note4.local\n" : ""}${networkErrors[s.network.error] ?? s.network.error}\n` : ""}${s.address ? "http://" + s.address : ""}\n${s.error || ""}`;
 }
 async function read() {
   if (dirty && !confirm("重新读取会替换未保存草稿，请先导出。是否继续？"))
@@ -497,16 +503,39 @@ for (const [id, op] of Object.entries({
       if (["diagnostics", "audio"].includes(id)) toast(JSON.stringify(result));
       else showStatus(result as DeviceStatus);
     });
-$("wifi").onclick = () => {
-  const ssid = prompt("Wi-Fi 名称（下次开启管理时生效）");
-  if (ssid === null) return;
-  const password = prompt("Wi-Fi 密码（开放网络留空）");
-  if (password === null) return;
-  void run(async () => {
-    await request("network.configure", { ssid, password });
-    toast("已保存 Wi-Fi 配置，下次管理窗口生效");
-  });
-};
+let networkProfiles: NetworkProfiles | undefined;
+const selectedProfile = () => $<HTMLSelectElement>("network-profile").value as ProfileName;
+function showProfile() {
+  if (!networkProfiles) return;
+  const p = networkProfiles[selectedProfile()];
+  $<HTMLInputElement>("network-ssid").value = p.ssid;
+  $<HTMLInputElement>("network-password").value = "";
+  $<HTMLInputElement>("network-open").checked = !!p.ssid && !p.hasPassword;
+  $("network-hint").textContent = p.ssid ? (p.hasPassword ? "已保存密码；密码不会回传或包含在卡片导出中。" : "当前保存的是开放网络。") : "尚未配置此网络。";
+}
+$("wifi").onclick = () => void run(async () => {
+  networkProfiles = await request<NetworkProfiles>("network.get");
+  if (networkProfiles.healthy === false) throw Error("Wi-Fi 配置读取异常，请重启设备后重新读取");
+  showProfile();
+  $<HTMLDialogElement>("network-dialog").showModal();
+});
+$("network-profile").onchange = showProfile;
+$("network-dialog").addEventListener("close", () => { $<HTMLInputElement>("network-password").value = ""; });
+$("network-cancel").onclick = () => { $<HTMLInputElement>("network-password").value = ""; $<HTMLDialogElement>("network-dialog").close(); };
+$("network-save").onclick = () => void run(async () => {
+  if (!networkProfiles) return;
+  const payload = profilePayload(networkProfiles, selectedProfile(), $<HTMLInputElement>("network-ssid").value, $<HTMLInputElement>("network-password").value, $<HTMLInputElement>("network-open").checked);
+  networkProfiles = await request<NetworkProfiles>("network.configure", payload);
+  $<HTMLInputElement>("network-password").value = "";
+  $<HTMLDialogElement>("network-dialog").close();
+  toast("配置已保存。请在 NOTE4 菜单选择对应网络；当前连接保持不变。");
+});
+$("network-forget").onclick = () => void run(async () => {
+  if (!networkProfiles || !confirm("清除此场景的 Wi-Fi 名称和密码？卡片不受影响。")) return;
+  networkProfiles = await request<NetworkProfiles>("network.configure", {profile: selectedProfile(), ssid: "", expectedRevision: networkProfiles.revision});
+  showProfile();
+  toast("已清除此配置，下次开启对应模式时生效");
+});
 $("export").onclick = () => {
   if (isNative()) {
     void run(async () => {

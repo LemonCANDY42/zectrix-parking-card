@@ -69,6 +69,33 @@ int main() {
   assert(dirty.x == 392 && dirty.y == 299 && dirty.width == 8 &&
          dirty.height == 1);
   assert(dirty_rect({}, after).width == 400);
+  NetworkJoin join;
+  join.start(1000);
+  assert(join.poll(1000) && join.attempts == 1);
+  assert(!join.poll(1100));
+  join.disconnected(1200);
+  assert(!join.poll(2199) && join.poll(2200));
+  join.disconnected(2300);
+  assert(join.poll(3300));
+  join.disconnected(3400);
+  assert(join.failed && !join.poll(100000));
+  join.start(100000);
+  assert(join.poll(100000));
+  assert(!join.poll(130000) &&
+         join.failed); // association/DHCP stalls are bounded
+  join.start(140000);
+  assert(join.poll(140000));
+  join.connected();
+  assert(join.ready && !join.poll(180000));
+  join.disconnected(190000);
+  assert(!join.ready && join.attempts == 0 && join.poll(191000));
+  assert(network_host_allowed("note4.local", "192.168.1.22"));
+  assert(network_host_allowed("NOTE4.LOCAL:80", "192.168.1.22"));
+  assert(network_host_allowed("192.168.1.22", "192.168.1.22"));
+  assert(!network_host_allowed("192.168.4.1", "192.168.1.22"));
+  assert(!network_host_allowed("evil.example", "192.168.1.22"));
+  assert(!network_host_allowed("note4.local:8888", "192.168.1.22"));
+  assert(!network_host_allowed("note4.local", ""));
   Transfer t;
   const uint8_t bytes[] = {1, 2, 3, 4};
   assert(!t.begin(Transfer::max_bytes + 1, 0));

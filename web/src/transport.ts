@@ -76,6 +76,9 @@ export async function request<T>(
   if (reply.id !== envelope.id || reply.v !== 1) throw Error("设备协议不匹配");
   if (!reply.ok) {
     const messages: Record<string, string> = {
+      network_revision_conflict: "Wi-Fi 配置已被其他客户端修改，请关闭并重新打开配置窗口",
+      profile_not_configured: "尚未保存对应 Wi-Fi 配置",
+      network_save_failed: "Wi-Fi 配置保存未确认，请重启设备后重新读取",
       revision_conflict: "设备已被另一客户端修改，请先导出草稿，再重新读取设备",
       unauthorized: "授权已失效，请重新连接",
       management_closed: "设备已休眠，请长按确认键打开管理",

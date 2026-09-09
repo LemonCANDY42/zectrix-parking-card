@@ -102,6 +102,53 @@ Gesture ButtonTracker::update(bool down, uint64_t now, bool immediate_click) {
   }
   return Gesture::None;
 }
+bool network_host_allowed(std::string host, const std::string &address) {
+  for (auto &c : host)
+    if (c >= 'A' && c <= 'Z')
+      c += 'a' - 'A';
+  if (host.size() > 3 && host.compare(host.size() - 3, 3, ":80") == 0)
+    host.resize(host.size() - 3);
+  return !address.empty() && (host == address || host == "note4.local");
+}
+void NetworkJoin::start(uint64_t now) {
+  ready = failed = false;
+  attempts = 0;
+  deadline = now + 30000;
+  retry_at = now;
+  pending = true;
+}
+void NetworkJoin::connected() {
+  ready = true;
+  failed = pending = false;
+}
+void NetworkJoin::disconnected(uint64_t now) {
+  if (failed)
+    return;
+  if (ready)
+    start(now);
+  ready = false;
+  if (attempts >= 3) {
+    failed = true;
+    pending = false;
+  } else {
+    pending = true;
+    retry_at = now + 1000;
+  }
+}
+bool NetworkJoin::poll(uint64_t now) {
+  if (ready || failed)
+    return false;
+  if (now >= deadline) {
+    failed = true;
+    pending = false;
+    return false;
+  }
+  if (!pending || now < retry_at)
+    return false;
+  pending = false;
+  ++attempts;
+  return true;
+}
 DirtyRect dirty_rect(const std::vector<uint8_t> &before,
                      const std::vector<uint8_t> &after) {
   if (before.size() != 15000 || after.size() != 15000)
