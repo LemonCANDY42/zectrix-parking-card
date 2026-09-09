@@ -48,3 +48,7 @@ The captured three-mode boot identified the new 13:39:29 application build, pass
 ## Hotspot dual QR follow-up
 
 The production canvas renderer and pinned QR encoder produced a 400×300 placeholder-credential preview. Apple Vision independently decoded both the Wi-Fi payload and management URL from this exact raster. Manual password/address/access-code fallbacks and numbered labels were visually checked. USB installation completed with all segment hashes verified after original-backup and same-device preflight checks; existing NVS was preserved. Physical dual-code display and scan acceptance remain pending.
+
+## First phone Web authorization failure
+
+The user confirmed the dual-code page displays normally and the phone can join the hotspot. Submitting the access code reports the generic connection error, with no device approval prompt, both from the automatic Wi-Fi window and from the management QR in Safari. This is an unresolved failure, not successful Web acceptance. The frontend previously mapped every non-2xx HTTP response to a lost-connection message. A diagnostic update now distinguishes HTTP 400/403/431/503 and retains other status codes; five transport regression cases pass (16 Web tests total). The actual response status and root cause still require device reproduction.

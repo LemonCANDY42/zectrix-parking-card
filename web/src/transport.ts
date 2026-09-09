@@ -70,7 +70,15 @@ export async function request<T>(
       body: JSON.stringify(envelope),
       signal: AbortSignal.timeout(60000),
     });
-    if (!response.ok) throw Error("设备连接中断，请唤醒设备并重新连接");
+    if (!response.ok) {
+      const errors: Record<number, string> = {
+        400: "设备拒绝了请求格式，请刷新管理页后重试",
+        403: "访问来源被拒绝，请在浏览器中打开设备屏幕上的地址后重试",
+        431: "浏览器请求头过大，请用无痕窗口打开设备管理页",
+        503: "设备管理窗口已关闭，请在设备菜单中重新打开",
+      };
+      throw Error(errors[response.status] ?? `设备返回 HTTP ${response.status}，请重试`);
+    }
     reply = await response.json();
   }
   if (reply.id !== envelope.id || reply.v !== 1) throw Error("设备协议不匹配");
