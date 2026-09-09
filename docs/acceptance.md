@@ -36,7 +36,7 @@ Current installed image hashes:
 ```text
 8ee36423702f2438e4494d4b01345118ec25e7cdf3746d42aa31a8c064e0109d  bootloader.bin
 37d280933d6cbbe68b669cff7594c189d79797074a617a4e463e322c414ae766  partition-table.bin
-b1205f4c90f8126d119afb279175ab3ba94c74e835e09c4aa92823187203e37c  note4_manager.bin
+3f67c3d77ecd44e0e37e75b8605cb94701497f86cda37f11a1b3bf2756d9ebbe  note4_manager.bin
 ```
 
 ## Three-mode networking follow-up
@@ -47,4 +47,4 @@ The captured three-mode boot identified the new 13:39:29 application build, pass
 
 ## Hotspot dual QR follow-up
 
-The production canvas renderer and pinned QR encoder produced a 400×300 placeholder-credential preview. Apple Vision independently decoded both the Wi-Fi payload and management URL from this exact raster. Manual password/address/access-code fallbacks and numbered labels were visually checked. USB installation and physical scan acceptance for this follow-up are pending.
+The production canvas renderer and pinned QR encoder produced a 400×300 placeholder-credential preview. Apple Vision independently decoded both the Wi-Fi payload and management URL from this exact raster. Manual password/address/access-code fallbacks and numbered labels were visually checked. USB installation completed with all segment hashes verified after original-backup and same-device preflight checks; existing NVS was preserved. Physical dual-code display and scan acceptance remain pending.
