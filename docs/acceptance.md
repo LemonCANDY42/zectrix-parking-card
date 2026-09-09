@@ -75,6 +75,6 @@ The production Chinese hotspot render was inspected and both example QR payloads
 
 The follow-up at source d1c6564 was installed successfully after the user reconnected/woke the device. The installer rechecked all three original backup copies, device identity and security state, then verified every written segment. Existing NVS was preserved. The current installed hashes above identify this image; successful installation is not yet physical menu/language/BLE acceptance.
 
-### 2026-09-09 UI font update — built, not installed
+### 2026-09-09 UI font update — installed; physical appearance pending
 
-User selected the 24px Fusion Pixel root menu and 16px GNU Unifont dense screens. Production renderer previews confirm both language menus fit and hotspot text remains separate from both QR codes. Native core, Store, network-profile and new font/layout checks pass. ESP-IDF v5.5.1 build passes. Original backup and installed-device identity checks remain required for installation. This update has not yet been installed; physical font appearance remains pending.
+User selected the 24px Fusion Pixel root menu and 16px GNU Unifont dense screens. Production renderer previews confirm both language menus fit and hotspot text remains separate from both QR codes. Native core, Store, network-profile and new font/layout checks pass. ESP-IDF v5.5.1 build passes. Original backup and installed-device identity checks remain required for installation. Installed after the user connected USB: all three original backup copies, device identity and security state passed verification; all written segments passed verification. NVS was preserved. App SHA256: `2e178130b18c0ea19c9452967c971dcb02f16b4eb96ed1ecea6489912c8ab465`. Physical font appearance remains pending.
