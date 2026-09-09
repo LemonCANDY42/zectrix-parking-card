@@ -33,6 +33,11 @@ export async function nativeCall(message: unknown): Promise<unknown> {
   if (!native()) throw Error("未连接蓝牙客户端");
   return native()!.postMessage(message);
 }
+export async function nativeConnection(): Promise<"ready" | "connecting" | "disconnected"> {
+  const result = await nativeCall({ kind: "connection" }) as {state: string};
+  if (!["ready", "connecting", "disconnected"].includes(result.state)) throw Error("蓝牙状态格式错误");
+  return result.state as "ready" | "connecting" | "disconnected";
+}
 export async function restoreToken() {
   if (native()) {
     token = String((await nativeCall({ kind: "token.get" })) ?? "");

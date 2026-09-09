@@ -35,6 +35,7 @@ struct EditorView: UIViewRepresentable {
             Task { @MainActor in
                 do {
                     switch kind {
+                    case "connection": replyHandler(["state": bluetooth.connectionState], nil)
                     case "scan": replyHandler(try await bluetooth.scan(), nil)
                     case "connect":
                         guard let id = body["id"] as? String else { throw TransportError.message("设备标识无效") }

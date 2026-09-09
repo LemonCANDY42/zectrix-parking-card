@@ -22,7 +22,10 @@ final class BluetoothTransport: NSObject, @preconcurrency CBCentralManagerDelega
     private var timer: Task<Void, Never>?
     private var scanning = false
     private var inFlight = false
-    var deviceID: String? { peripheral?.identifier.uuidString }
+    private var authenticated = false
+    var isReady: Bool { central.state == .poweredOn && peripheral?.state == .connected && rx != nil && tx != nil && authenticated }
+    var connectionState: String { isReady ? "ready" : connectWait != nil ? "connecting" : "disconnected" }
+    var deviceID: String? { isReady ? peripheral?.identifier.uuidString : nil }
 
     override init() { super.init(); central = CBCentralManager(delegate: self, queue: .main) }
     func centralManagerDidUpdateState(_ central: CBCentralManager) {
@@ -36,6 +39,11 @@ final class BluetoothTransport: NSObject, @preconcurrency CBCentralManagerDelega
         guard central.state == .poweredOn else { throw TransportError.message("请打开蓝牙，并允许 NOTE4 使用蓝牙") }
         scanning = true
         discovered.removeAll()
+        // A system-connected peripheral may no longer advertise. Attach locally before using it.
+        for device in central.retrieveConnectedPeripherals(withServices: [serviceID]) {
+            discovered[device.identifier] = device
+        }
+        if let peripheral, peripheral.state == .connected { discovered[peripheral.identifier] = peripheral }
         central.scanForPeripherals(withServices: [serviceID])
         defer { central.stopScan(); scanning = false }
         try await Task.sleep(nanoseconds: 4_000_000_000)
@@ -50,13 +58,16 @@ final class BluetoothTransport: NSObject, @preconcurrency CBCentralManagerDelega
         guard !inFlight, connectWait == nil, let uuid = UUID(uuidString: id), let target = discovered[uuid] else {
             throw TransportError.message("请重新搜索设备")
         }
-        if peripheral?.identifier == uuid, rx != nil, tx != nil, target.state == .connected { return }
-        if let old = peripheral { central.cancelPeripheralConnection(old) }
+        if peripheral?.identifier == uuid, isReady { return }
+        let alreadyAttached = peripheral === target && target.state == .connected
+        if let old = peripheral, old !== target { central.cancelPeripheralConnection(old) }
+        authenticated = false
         rx = nil; tx = nil; peripheral = target; target.delegate = self
         try await withCheckedThrowingContinuation { continuation in
             connectWait = continuation
             armTimeout(seconds: 40)
-            central.connect(target)
+            if alreadyAttached { target.discoverServices([serviceID]) }
+            else { central.connect(target) }
         }
     }
     func centralManager(_ central: CBCentralManager, didConnect peripheral: CBPeripheral) {
@@ -73,6 +84,7 @@ final class BluetoothTransport: NSObject, @preconcurrency CBCentralManagerDelega
         fail(error ?? TransportError.message("设备已断开，请唤醒并重新连接"))
     }
     func peripheral(_ peripheral: CBPeripheral, didDiscoverServices error: Error?) {
+        guard peripheral === self.peripheral, connectWait != nil else { return }
         if let error { fail(error); return }
         guard let service = peripheral.services?.first(where: { $0.uuid == serviceID }) else {
             fail(TransportError.message("设备不支持 NOTE4 管理协议")); return
@@ -80,12 +92,18 @@ final class BluetoothTransport: NSObject, @preconcurrency CBCentralManagerDelega
         peripheral.discoverCharacteristics([rxID, txID], for: service)
     }
     func peripheral(_ peripheral: CBPeripheral, didDiscoverCharacteristicsFor service: CBService, error: Error?) {
+        guard peripheral === self.peripheral, connectWait != nil else { return }
         if let error { fail(error); return }
         rx = service.characteristics?.first { $0.uuid == rxID }
         tx = service.characteristics?.first { $0.uuid == txID }
         guard rx != nil, let tx else { fail(TransportError.message("蓝牙服务不完整")); return }
         // Reading an authenticated characteristic invokes iOS secure pairing.
         peripheral.readValue(for: tx)
+    }
+    func peripheral(_ peripheral: CBPeripheral, didModifyServices invalidatedServices: [CBService]) {
+        guard peripheral === self.peripheral, invalidatedServices.contains(where: { $0.uuid == serviceID }) else { return }
+        rx = nil; tx = nil
+        fail(TransportError.message("设备服务已更新，请重新连接"))
     }
     private func armTimeout(seconds: UInt64 = 30) {
         timer?.cancel()
@@ -97,34 +115,38 @@ final class BluetoothTransport: NSObject, @preconcurrency CBCentralManagerDelega
         }
     }
     private func fail(_ error: Error) {
+        authenticated = false
         timer?.cancel(); timer = nil
         let c = connectWait; connectWait = nil; c?.resume(throwing: error)
         let w = writeWait; writeWait = nil; w?.resume(throwing: error)
         let r = readWait; readWait = nil; r?.resume(throwing: error)
     }
     private func write(_ data: Data) async throws {
-        guard let peripheral, peripheral.state == .connected, let rx else { throw TransportError.message("蓝牙未连接") }
+        guard isReady, let peripheral, let rx else { throw TransportError.message("蓝牙未连接") }
         try await withCheckedThrowingContinuation { continuation in
             writeWait = continuation; armTimeout()
             peripheral.writeValue(data, for: rx, type: .withResponse)
         }
     }
     private func read() async throws -> Data {
-        guard let peripheral, peripheral.state == .connected, let tx else { throw TransportError.message("蓝牙未连接") }
+        guard isReady, let peripheral, let tx else { throw TransportError.message("蓝牙未连接") }
         return try await withCheckedThrowingContinuation { continuation in
             readWait = continuation; armTimeout(); peripheral.readValue(for: tx)
         }
     }
     func peripheral(_ peripheral: CBPeripheral, didWriteValueFor characteristic: CBCharacteristic, error: Error?) {
-        guard characteristic.uuid == rxID else { return }
+        guard peripheral === self.peripheral, characteristic === rx else { return }
         if let error { fail(error); return }
         timer?.cancel(); let wait = writeWait; writeWait = nil; wait?.resume()
     }
     func peripheral(_ peripheral: CBPeripheral, didUpdateValueFor characteristic: CBCharacteristic, error: Error?) {
-        guard characteristic.uuid == txID else { return }
+        guard peripheral === self.peripheral, characteristic === tx else { return }
         if let error { fail(error); return }
         timer?.cancel()
-        if let wait = connectWait { connectWait = nil; wait.resume(); return }
+        if let wait = connectWait {
+            guard characteristic.value != nil else { fail(TransportError.message("设备返回空数据")); return }
+            authenticated = true; connectWait = nil; wait.resume(); return
+        }
         let wait = readWait; readWait = nil
         if let value = characteristic.value { wait?.resume(returning: value) }
         else { wait?.resume(throwing: TransportError.message("设备返回空数据")) }

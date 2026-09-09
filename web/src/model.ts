@@ -170,6 +170,18 @@ export function qrPayload(card: Card, item: Item) {
   if (!phone) throw Error("二维码对应的电话号码已被删除");
   return phoneUri(phone.text ?? "");
 }
+export function bindQrPhone(card: Card, qr: Item, phoneId?: string) {
+  if (qr.type !== "qr") throw Error("请选择二维码组件");
+  if (phoneId) {
+    qrPayload(card, { ...qr, phoneId }); // Validate the target before changing either field.
+    qr.phoneId = phoneId;
+    delete qr.text;
+  } else {
+    const content = qrPayload(card, qr);
+    delete qr.phoneId;
+    qr.text = content;
+  }
+}
 export function dualPhoneParkingCard(): Card {
   const c = parkingCard();
   c.name = "双号码停车牌";

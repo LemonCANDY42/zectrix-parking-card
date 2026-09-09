@@ -5,6 +5,7 @@ import {
   emptyState,
   parkingCard,
   dualPhoneParkingCard,
+  bindQrPhone,
   uuid,
   validate,
   parseImport,
@@ -21,6 +22,7 @@ import {
   hasToken,
   isNative,
   nativeCall,
+  nativeConnection,
 } from "./transport";
 let state = emptyState(),
   selected = "",
@@ -83,6 +85,25 @@ document.querySelectorAll<HTMLButtonElement>("[data-view]").forEach(button => {
   button.onclick = () => showView(button.dataset.view!);
 });
 
+async function syncBluetoothConnection() {
+  if (!isNative()) return true;
+  const phase = await nativeConnection();
+  const ready = phase === "ready";
+  $<HTMLButtonElement>("authorize").disabled = !ready;
+  if (!ready) {
+    $("connection").textContent = phase === "connecting" ? "正在建立蓝牙连接" : "蓝牙未连接";
+    $("network-summary").textContent = "蓝牙";
+    $("network-detail").textContent = phase === "connecting" ? "正在连接" : "请唤醒设备并重新连接";
+    if ($<HTMLDialogElement>("auth").open)
+      $("auth-hint").textContent = phase === "connecting" ? "正在连接和配对，请稍候" : "请先选择上方的 NOTE4 蓝牙设备，再输入访问码";
+  } else if (!hasToken()) {
+    $("connection").textContent = "蓝牙已连接，待授权";
+    $("network-summary").textContent = "蓝牙";
+    $("network-detail").textContent = "已连接，待授权";
+  }
+  return ready;
+}
+
 async function run(fn: () => Promise<void>) {
   if (busy) return;
   busy = true;
@@ -93,6 +114,7 @@ async function run(fn: () => Promise<void>) {
   try {
     await fn();
   } catch (e) {
+    if (isNative()) await syncBluetoothConnection().catch(() => {});
     const message = e instanceof Error ? e.message : String(e);
     if ($<HTMLDialogElement>("auth").open) $("auth-hint").textContent = message;
     else toast(message);
@@ -126,7 +148,7 @@ function showStatus(s: DeviceStatus) {
   $("battery-summary").textContent = s.batteryValid ? `${s.batteryPercent}%` : "电量未知";
   $("power-summary").textContent = s.charging ? "正在充电" : s.externalPower ? "外接电源" : "电池供电";
   $("network-summary").textContent = isNative() ? "蓝牙" : s.network ? networkModes[s.network.mode] ?? s.network.mode : s.address ? "Wi-Fi" : "蓝牙";
-  $("network-detail").textContent = s.network ? networkStates[s.network.state] ?? s.network.state : "设备已连接";
+  $("network-detail").textContent = isNative() ? "设备已连接" : s.network ? networkStates[s.network.state] ?? s.network.state : "设备已连接";
   updatePageSummary();
   $("saved").textContent = dirty
     ? "有未保存的更改"
@@ -218,9 +240,11 @@ function draw() {
 }
 function drawProps() {
   const i = item();
+  const phones = card()?.items.filter(candidate => candidate.type === "phone") ?? [];
+  const qrControls = i?.type === "qr" ? `<label>二维码内容来源<select id="qr-source"><option value="text" ${!i.phoneId ? "selected" : ""}>自定义文本 / 链接</option><option value="phone" ${i.phoneId ? "selected" : ""} ${!phones.length ? "disabled" : ""}>绑定手机号</option></select></label>${i.phoneId ? `<label>绑定哪个手机号<select id="qr-phone">${phones.map((phone,index) => `<option value="${esc(phone.id)}" ${phone.id === i.phoneId ? "selected" : ""}>手机号 ${index+1} · ${esc(phone.text?.replace(/\s+/g," ") || "未填写")}</option>`).join("")}</select></label><p class="hint">扫码可拨打所选号码。修改号码组件，二维码会自动更新；删除号码组件也会删除此二维码。</p>` : `<label>扫码显示的文本或链接<textarea data-prop="text" rows="4" placeholder="输入说明文字或完整网址">${esc(i.text)}</textarea></label><p class="hint">${phones.length ? "需要扫码拨号？将内容来源改为“绑定手机号”。" : "需要扫码拨号？先添加并填写一个“手机号”组件，再在这里绑定。"}</p>`}` : "";
   $("props").innerHTML = !i
     ? '<p class="hint">点击画布中的组件以编辑</p>'
-    : `<div class="section-title">${names[i.type]}<button id="remove-item">删除</button></div>${i.phoneId ? `<p class="hint">二维码随对应手机号自动更新，请编辑号码组件。删除号码时也会删除对应二维码。</p>` : ""}${["text", "phone", "qr"].includes(i.type) && !i.phoneId ? `<label>内容<textarea data-prop="text" rows="4">${esc(i.text)}</textarea></label>` : ""}<div class="grid">${(["x", "y", "w", "h"] as const).map((k) => `<label>${{ x: "左边距", y: "上边距", w: "宽度", h: "高度" }[k]}<input type="number" data-prop="${k}" value="${i[k]}" min="${k === "x" || k === "y" ? 0 : 1}" max="400"></label>`).join("")}</div>${["text", "phone", "clock"].includes(i.type) ? `<label>字号<input type="number" data-prop="fontSize" value="${i.fontSize ?? 20}" min="8" max="100"></label>` : ""}${["text", "phone"].includes(i.type) ? `<label><input type="checkbox" data-prop="bold" ${i.bold ? "checked" : ""}> 粗体</label>` : ""}${i.type === "rect" ? `<label><input type="checkbox" data-prop="fill" ${i.fill ? "checked" : ""}> 实心</label>` : ""}${
+    : `<div class="section-title">${names[i.type]}<button id="remove-item">删除</button></div>${qrControls}${["text", "phone"].includes(i.type) ? `<label>内容<textarea data-prop="text" rows="4">${esc(i.text)}</textarea></label>` : ""}<div class="grid">${(["x", "y", "w", "h"] as const).map((k) => `<label>${{ x: "左边距", y: "上边距", w: "宽度", h: "高度" }[k]}<input type="number" data-prop="${k}" value="${i[k]}" min="${k === "x" || k === "y" ? 0 : 1}" max="400"></label>`).join("")}</div>${["text", "phone", "clock"].includes(i.type) ? `<label>字号<input type="number" data-prop="fontSize" value="${i.fontSize ?? 20}" min="8" max="100"></label>` : ""}${["text", "phone"].includes(i.type) ? `<label><input type="checkbox" data-prop="bold" ${i.bold ? "checked" : ""}> 粗体</label>` : ""}${i.type === "rect" ? `<label><input type="checkbox" data-prop="fill" ${i.fill ? "checked" : ""}> 实心</label>` : ""}${
         i.type === "clock"
           ? `<label>显示<select data-prop="format">${Object.entries({
               time: "时间",
@@ -261,6 +285,20 @@ function drawProps() {
           drawProps();
         }),
     );
+  if (i?.type === "qr") {
+    $("qr-source").onchange = () => {
+      try {
+        bindQrPhone(card()!, i, $<HTMLSelectElement>("qr-source").value === "phone" ? phones[0]?.id : undefined);
+        changed();
+      } catch (error) { toast(error instanceof Error ? error.message : String(error)); }
+      drawProps();
+    };
+    if (i.phoneId) $("qr-phone").onchange = () => {
+      try { bindQrPhone(card()!, i, $<HTMLSelectElement>("qr-phone").value); changed(); }
+      catch (error) { toast(error instanceof Error ? error.message : String(error)); }
+      drawProps();
+    };
+  }
   if (i) {
     $("remove-item").onclick = () => {
       card()!.items = card()!.items.filter((x) => x.id !== i.id && x.phoneId !== i.id);
@@ -675,12 +713,14 @@ $("connect").onclick = () => {
   $<HTMLDialogElement>("auth").showModal();
   if (isNative())
     void run(async () => {
+      $<HTMLButtonElement>("authorize").disabled = true;
+      await syncBluetoothConnection();
       const devices = (await nativeCall({ kind: "scan" })) as {
         id: string;
         name: string;
       }[];
       $("ble").innerHTML =
-        "<p>选择蓝牙设备</p>" +
+        (devices.length ? "<p>选择蓝牙设备</p>" : "<p>未找到设备，请在 NOTE4 菜单开启蓝牙管理后重试。</p>") +
         devices
           .map(
             (d) => `<button data-device="${esc(d.id)}">${esc(d.name)}</button>`,
@@ -692,8 +732,11 @@ $("connect").onclick = () => {
           (b) =>
             (b.onclick = () =>
               void run(async () => {
+                $<HTMLButtonElement>("authorize").disabled = true;
+                $("auth-hint").textContent = "正在连接和配对，请稍候";
                 await nativeCall({ kind: "connect", id: b.dataset.device });
                 await restoreToken();
+                await syncBluetoothConnection();
                 if (hasToken()) {
                   $<HTMLDialogElement>("auth").close();
                   await read();
@@ -705,6 +748,7 @@ $("connect").onclick = () => {
 $("cancel").onclick = () => $<HTMLDialogElement>("auth").close();
 $("authorize").onclick = () =>
   void run(async () => {
+    if (!await syncBluetoothConnection()) return;
     const { claimId } = await request<{ claimId: string }>("claim.begin", {
       code: $<HTMLInputElement>("code").value,
     });
@@ -733,12 +777,14 @@ window.addEventListener("beforeunload", (e) => {
 });
 draw();
 void run(async () => {
+  if (!await syncBluetoothConnection()) return;
   await restoreToken();
   if (hasToken()) await read();
 });
 setInterval(() => {
-  if (!busy && hasToken() && document.visibilityState === "visible")
+  if (!busy && document.visibilityState === "visible")
     void run(async () => {
+      if (!await syncBluetoothConnection() || !hasToken()) return;
       const interaction = lastInteraction;
       showStatus(
         await request<DeviceStatus>(

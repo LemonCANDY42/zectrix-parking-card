@@ -2,6 +2,8 @@ import { describe, it, expect } from "vitest";
 import {
   emptyState,
   parkingCard,
+  bindQrPhone,
+  qrPayload,
   validate,
   parseImport,
 } from "../web/src/model";
@@ -73,4 +75,20 @@ it("rejects malformed editable attributes before rendering imported data", () =>
   bad.cards[0].items[0].fontSize = 20;
   bad.settings.buttons["unexpected-key"] = "none";
   expect(() => validate(bad)).toThrow();
+});
+
+it("switches a QR between live phone binding and independent text without a stale second payload", () => {
+  const card = parkingCard(), qr = card.items.find(i => i.type === "qr")!, phone = card.items.find(i => i.type === "phone")!;
+  bindQrPhone(card, qr, phone.id);
+  expect(qr.text).toBeUndefined();
+  phone.text = "139 1234 5678";
+  expect(qrPayload(card, qr)).toBe("tel:13912345678");
+  bindQrPhone(card, qr);
+  expect(qr.phoneId).toBeUndefined();
+  expect(qr.text).toBe("tel:13912345678");
+  phone.text = "13800000000";
+  expect(qrPayload(card, qr)).toBe("tel:13912345678");
+  const before = structuredClone(qr);
+  expect(() => bindQrPhone(card, qr, "missing")).toThrow();
+  expect(qr).toEqual(before);
 });
