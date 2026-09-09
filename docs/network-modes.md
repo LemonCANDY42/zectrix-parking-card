@@ -65,3 +65,7 @@ First-time iPhone setup:
 Apple requires the separate trust switch for manually installed profiles; downloading/installing alone is insufficient. See [Apple certificate trust instructions](https://support.apple.com/en-au/102390) and [ESP-IDF 5.5.1 HTTPS server](https://docs.espressif.com/projects/esp-idf/en/v5.5.1/esp32s3/api-reference/protocols/esp_https_server.html). Phone trust and successful Safari scanning require physical acceptance; desktop certificate verification alone does not prove them.
 
 The device Settings menu exposes Bluetooth/Wi-Fi controls. Entering a disabled transport prompts before enabling it. Names/passwords remain editable through the authenticated console; see [buttons](buttons.md).
+
+## Interactive transfer performance
+
+Management disables Wi-Fi modem sleep while Wi-Fi is active, reducing per-packet latency on local routers. The existing idle timeout, explicit shutdown and deep-sleep owner still stop the radio; active-session energy use can increase and is not measured here. The device HTML is gzip-compressed separately from the already-compressed WOFF2 fonts. Font paths contain a content digest, remain guarded by open management, and allow private immutable caching for one year. HTML/RPC remain no-store. Console UI uses system fonts and hidden previews do not request card fonts, so the initial management view does not wait for full CJK fonts. Saving card frames still waits for the original fonts; device font/rendering behavior is preserved.

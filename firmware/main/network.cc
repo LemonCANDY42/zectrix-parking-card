@@ -1,4 +1,5 @@
 #include "esp_event.h"
+#include "web-font-assets.h"
 #include "esp_http_server.h"
 #include "esp_https_server.h"
 #include "esp_netif.h"
@@ -38,6 +39,10 @@ static esp_event_handler_instance_t wifi_handler, ip_handler;
 static std::atomic<bool> dns_running{false};
 extern const uint8_t web_start[] asm("_binary_web_html_gz_start");
 extern const uint8_t web_end[] asm("_binary_web_html_gz_end");
+extern const uint8_t body_font_start[] asm("_binary_font_body_woff2_start");
+extern const uint8_t body_font_end[] asm("_binary_font_body_woff2_end");
+extern const uint8_t heading_font_start[] asm("_binary_font_heading_woff2_start");
+extern const uint8_t heading_font_end[] asm("_binary_font_heading_woff2_end");
 static uint64_t now_ms() { return esp_timer_get_time() / 1000; }
 static const char *mode_name(NetworkMode value) {
   switch (value) {
@@ -154,6 +159,15 @@ static esp_err_t page(httpd_req_t *req) {
     httpd_resp_set_status(req, "302 Found");
     httpd_resp_set_hdr(req, "Location", location.c_str());
     return httpd_resp_sendstr(req, "Open the device address");
+  }
+  const bool body_font = !strcmp(req->uri, NOTE4_FONT_BODY_URI);
+  const bool heading_font = !strcmp(req->uri, NOTE4_FONT_HEADING_URI);
+  if (body_font || heading_font) {
+    httpd_resp_set_type(req, "font/woff2");
+    httpd_resp_set_hdr(req, "Cache-Control", "private, max-age=31536000, immutable");
+    const auto *start = body_font ? body_font_start : heading_font_start;
+    const auto *end = body_font ? body_font_end : heading_font_end;
+    return httpd_resp_send(req, (const char *)start, end - start);
   }
   httpd_resp_set_type(req, "text/html; charset=utf-8");
   httpd_resp_set_hdr(req, "Content-Encoding", "gzip");
@@ -334,6 +348,12 @@ std::string network_start(NetworkMode requested, const std::string &ssid,
   if (esp_wifi_start() != ESP_OK) {
     network_stop();
     return "wifi_start_failed";
+  }
+  // Management is interactive and bounded by the existing idle/sleep owner.
+  // Modem sleep otherwise delays each small TLS/TCP send on some routers.
+  if (esp_wifi_set_ps(WIFI_PS_NONE) != ESP_OK) {
+    network_stop();
+    return "wifi_power_mode_failed";
   }
   if (mdns_init() == ESP_OK) {
     mdns_ready = true;

@@ -1,2 +1,2 @@
-@font-face { font-family: "NOTE4 Body"; src: url("./fonts/note4-body.woff2") format("woff2"); font-weight: 400; font-display: block; }
-@font-face { font-family: "NOTE4 Heading"; src: url("./fonts/note4-heading.woff2") format("woff2"); font-weight: 400; font-display: block; }
+@font-face { font-family: "NOTE4 Body"; src: url("./fonts/note4-body.woff2") format("woff2"); font-weight: 400; font-display: swap; }
+@font-face { font-family: "NOTE4 Heading"; src: url("./fonts/note4-heading.woff2") format("woff2"); font-weight: 400; font-display: swap; }

@@ -30,7 +30,7 @@ idf.py -C firmware -B "$PWD/local/build" build
 xcodegen generate --spec ios/project.yml
 ```
 
-`npm run web:build` generates both `firmware/main/web.html.gz` and `ios/NOTE4/Resources/editor.html` from the same editor. These generated artifacts must be rebuilt after web changes. Xcode build products belong outside cloud-synchronized Documents folders: file-provider Finder metadata can make code signing fail. Use `~/Library/Developer/Xcode/DerivedData/NOTE4Manager`.
+`npm run web:build` generates device HTML (`firmware/main/web.html.gz`), two WOFF2 assets and their URI header, plus the self-contained native `ios/NOTE4/Resources/editor.html` from the same editor. Device font asset URLs include content hashes and use private immutable browser caching; the native artifact retains embedded fonts for offline operation. These two delivery artifacts are intentionally no longer byte-identical. These generated artifacts must be rebuilt after web changes. Xcode build products belong outside cloud-synchronized Documents folders: file-provider Finder metadata can make code signing fail. Use `~/Library/Developer/Xcode/DerivedData/NOTE4Manager`.
 
 `scripts/test-native.sh` requires a local ESP-IDF checkout for cJSON and Homebrew OpenSSL for the host-only base64 shim. It executes production scheduler/gesture/transfer code and production Store code with temporary filesystem and platform shims. It does not emulate flash electrical failure.
 

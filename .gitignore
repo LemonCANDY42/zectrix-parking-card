@@ -46,3 +46,6 @@ ios/NOTE4/Resources/editor.html
 ios/NOTE4.xcodeproj/
 .xcodebuildmcp/
 .playwright-cli/
+
+firmware/main/font-*.woff2
+firmware/main/web-font-assets.h

@@ -28,3 +28,5 @@ Runtime estimates exclude one initial settling hour, then need at least six samp
 Fault/no-battery signals briefly flash an error pattern, then go dark. A BLE link or router connection flashes twice; a newly approved client gets one longer pulse. Manual identify flashes three times. Full and charging baseline continue on external power after normal idle radio shutdown. Explicit power-off extinguishes the LED and disables all wake sources.
 
 While full, any debounced physical button press dismisses the steady LED immediately without consuming the normal button gesture. Dismissal remains for this full-charge state; leaving full (including unplugging or charging again), or rebooting, resets it. Temporary connection/identify events still work and return to off after dismissal.
+
+During active Wi-Fi management, modem sleep is disabled to reduce interactive TLS/TCP latency. This changes active-session consumption, not idle-timeout or deep-sleep ownership. No battery-life improvement is claimed; session energy remains unmeasured.

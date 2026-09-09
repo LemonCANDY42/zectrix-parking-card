@@ -213,6 +213,7 @@ async function read() {
   await readPowerHistory();
 }
 async function preview() {
+  if ($("pages-view").hidden) return;
   const version = ++renderVersion;
   const c = card();
   const canvas = $<HTMLCanvasElement>("canvas");
