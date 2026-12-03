@@ -36,7 +36,7 @@ xcodegen generate --spec ios/project.yml
 
 ## USB installation and recovery
 
-Run scripts with an isolated Python environment containing esptool 5.1.0. Before first installation:
+Run scripts with an isolated Python environment containing esptool 5.1.0. Both scripts read the private backup locations from `local/backup-targets.json`; copy `config/backup-targets.example.json` there and set your own paths and NAS mount pattern first. Before first installation:
 
 ```sh
 python scripts/device_backup.py backup --port PORT
