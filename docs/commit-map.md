@@ -19,3 +19,4 @@ The development branch was rewritten on 2026-12-03, before its first publication
 | `cf3a11d` | `db91676` |
 | `8ef683a` | `be82b45` |
 | `9420578` | `a3786d1` |
+| `4be29a0` | `4b994d6` |
